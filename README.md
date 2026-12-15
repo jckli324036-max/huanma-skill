@@ -2,9 +2,9 @@
 
 # 🐎 Huanma Skill (换马) `v1.3.1`
 
-**Fresh Context, Same Mission. — 换马不换信：AI 聊久了变笨？一句话无缝换新窗口接着干**
+**Keep Going, Send a Scout, Compact Once, or Swap to a Fresh Chat? — 换马：一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话**
 
-*Stop fighting AI amnesia and lossy context compression. Just tell your AI one sentence—it saves everything, checks for contradictions, and hands you a ready-to-paste prompt for a fresh chat.*
+*A lightweight, model-agnostic Agent Skill (`SKILL.md`) that diagnoses your AI chat health and picks the right move—continue, delegate to a subagent, do one safe compaction, or hand off cleanly to a fresh chat.*
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-blue?style=flat-square)](#how-to-use-3-simple-sentences)
 [![Works Everywhere](https://img.shields.io/badge/Works_With-Codex_%7C_Claude_Code_%7C_Antigravity_%7C_Cursor-brightgreen?style=flat-square)](#install-in-30-seconds)
@@ -15,11 +15,11 @@
 
 ---
 
-## 💡 What Problem Does It Solve? | 一句话看懂这是干嘛的
+## 💡 What Does Huanma Do? | 一句话看懂这是干嘛的
 
-> **EN:** Long AI chats get slow, forget your rules, and repeat old mistakes. Compressing the chat over and over is like photocopying a photocopy—crucial details disappear. **Huanma** (from ancient China's relay stations: *"Change the horse, never drop the dispatch" — 换马不换信*) lets you **switch to a brand-new chat at any time without losing progress, rules, or lessons learned**.
+> **EN:** When an AI session gets long or messy, you shouldn't have to guess whether to keep chatting, offload heavy work to a subagent, run `/compact`, or start a new chat. **Huanma** (named after ancient China's relay stations — 驿站) acts as your **context traffic controller**: say one plain sentence, and it diagnoses your session and executes the exact right move—from keeping your main chat clean with a scout subagent, to doing a safe one-time trim, to a zero-amnesia fresh-chat handoff (*"Change the horse, never drop the dispatch"* — 换马不换信).
 >
-> **中文：** AI 聊久了就会变慢、忘规矩、老踩同一个坑；反复压缩对话就像“复印件拿去再复印”，细节越压越丢。**Huanma（换马）** 借用古代驿站**“换马不换信”**的做法：只要觉得 AI 累了或做完一个阶段，说一句人话，它就自动把进度、定过的规矩和踩过的坑存进文件，再给你一段开场白——你直接**复制粘贴进新对话，AI 立刻满血接着干**，完全不会“突然不认识项目”。
+> **中文：** 用 AI 做长项目时，最让人纠结的不是“只能开新对话”，而是**不知道现在该硬撑、该开子代理、该压缩，还是该换新窗口**。**Huanma（换马）** 借用古代驿站的调度智慧，先给当前对话做一次**“体检”**，明确告诉你该用哪一招：**能继续就直接跑（策马），前面有脏活就派子代理（探马），卡在半山腰就先存盘压一次（卸鞍），真该换窗口才无缝交接（换马不换信）**。
 
 ---
 
@@ -27,15 +27,16 @@
 
 You **never** need to memorize commands, JSON schemas, or technical terms. Just talk to your AI normally:
 
-### 1️⃣ Starting a fresh handoff (when chat feels slow, messy, or finishes a stage)
+### 1️⃣ Check your chat health & get the right move (anytime!)
 Say:
-> **"Use `huanma` to save our progress and prepare a new chat."**
-> *(中文直接说：**“用换马帮我整理进度，准备开新对话。”**)*
+> **"Use `huanma` to check our chat: should we keep going, send a subagent, compact once, or start a fresh chat?"**
+> *(中文直接说：**“用换马帮我看看，现在该继续聊、派子代理、压缩，还是开新对话？”**)*
 
 **What happens automatically:**
-1. The AI tells you plainly whether you should **keep going**, **delegate heavy reading**, **trim once**, or **start a new chat**.
-2. If any of your new decisions contradict earlier rules, it asks you a simple plain-language question so you stay in control.
-3. It saves a clean handoff note in `.huanma/` and prints **one ready-to-copy message** at the bottom of the chat.
+- **🟢 Keep going (`策马`)** → Tells you the chat is still clean, no action needed.
+- **🔵 Send a subagent (`探马`)** → Offloads heavy file/log reading to a scout so your main chat stays spotless.
+- **🟡 Compact once (`卸鞍`)** → If you're stuck mid-step and haven't compacted yet, safely saves a snapshot first, trims noise once to finish the step, then hands off.
+- **🔴 Start a fresh chat (`换马`)** → Checks for any rule contradictions in plain language, saves progress/rules/pitfalls, and prints **one ready-to-copy message** for your new chat.
 
 ### 2️⃣ Picking up in the new chat (zero amnesia, starts immediately)
 1. Open a **new chat** (or run `/clear`).
