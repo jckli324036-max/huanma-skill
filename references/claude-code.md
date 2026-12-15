@@ -1,72 +1,74 @@
-# Claude Code 增强适配指南（可选）
+# Claude Code 增强适配（可选）
 
-本文件仅面向 **Claude Code** 用户，用于在跨模型核心规程之上叠加原生 Subagent、斜杠命令与 Hooks，减少模型靠“自觉”记账的摩擦。其他客户端（Codex / Antigravity / Cursor）无需阅读本文件。
+只面向 **Claude Code**，用原生子 Agent、斜杠命令和 Hooks 代替模型“自觉”。Codex / Antigravity / Cursor 不必读本文件。
+
+下文 `<CFG>` 指 Claude 配置目录（设置了 `CLAUDE_CONFIG_DIR` 就是它，否则是 `~/.claude`）；`<HUANMA>` 指本技能目录的绝对路径，Windows 上用正斜杠，如 `C:/Users/you/.agents/skills/huanma`。
 
 ---
 
-## 1. 确保技能被 Claude Code 扫描到
-
-若你的 `CLAUDE_CONFIG_DIR` 指向自定义目录（例如 `D:\claude`），将全局 `huanma` 联结到 `skills/` 下：
+## 1. 让 Claude Code 扫描到本技能
 
 ```powershell
 # Windows PowerShell
-New-Item -ItemType Junction -Path "$env:CLAUDE_CONFIG_DIR\skills\huanma" -Target "$HOME\.agents\skills\huanma"
+$cfg = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.claude" }
+New-Item -ItemType Junction -Path "$cfg\skills\huanma" -Target "$HOME\.agents\skills\huanma"
 ```
 
+macOS / Linux：`ln -s ~/.agents/skills/huanma "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/huanma"`
+
 ---
 
-## 2. 将“探马”固定为只读自定义 Subagent
+## 2. 探马分工
 
-在 `$CLAUDE_CONFIG_DIR/agents/tanma.md` 中定义只读子 Agent（无需主对话硬记委派规则）：
+- **大范围检索**：直接用内置的只读 `Explore` 子 Agent，委派时写明返回格式（结论 ≤300 字 + `文件:行号`）。
+- **换马前核验**：把 [`templates/claude-code/tanma.md`](../templates/claude-code/tanma.md) 复制到 `<CFG>/agents/tanma.md`。它只有 Read / Grep / Glob，不给 Bash：主窗口先跑 `git status --short` 和 `git diff --stat`，把输出连同脱敏草稿贴进委派提示。
+- **查漏记的决定**：当前会话记录在 `<CFG>/projects/<编码后的项目路径>/<session_id>.jsonl`，把路径交给 tanma，它只看用户亲手输入的消息。不另建用户输入日志：原文可能含敏感信息，会话记录也已经存在。
 
-```markdown
----
-name: tanma
-description: 预计需要读取 >5 个文件、分析 >300 行日志或进行 ≥3 轮搜索时主动委派；也用于换马前对照磁盘核验增量草稿。
-tools: Read, Grep, Glob
-model: haiku
 ---
 
-你是只读侦察探马：
-1. 只在指定范围内只读检索，严禁修改文件或写账本。
-2. 返回格式：
-   - 摘要结论（≤300 字）
-   - 证据定位（`相对路径:行号`）
-   - 踩坑点 / 未核验项
+## 3. 接马命令 `/jiema`
+
+把 [`templates/claude-code/jiema.md`](../templates/claude-code/jiema.md) 复制到 `<CFG>/commands/jiema.md`，所有项目通用。新窗口里 `/clear` → `/jiema`：命令会注入 `git status --short` 和 `.huanma/handoff.md`，再按“开工方式”接手。“开工方式”与 [`templates/starter-prompt.md`](../templates/starter-prompt.md) 逐字一致，改一处同步另一处。
+
+---
+
+## 4. Hooks：用机制代替模型自觉（可选）
+
+脚本 [`scripts/huanma-hook.sh`](../scripts/huanma-hook.sh) 是纯 bash，不依赖 jq；Windows 上 Claude Code 通过 Git Bash 执行它。把下面内容合并进 `<CFG>/settings.json`（`<HUANMA>` 换成绝对路径）：
+
+```json
+{
+  "statusLine": { "type": "command", "command": "bash \"<HUANMA>/scripts/huanma-hook.sh\" statusline" },
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "bash \"<HUANMA>/scripts/huanma-hook.sh\" prompt" }] }],
+    "PreCompact": [{ "hooks": [{ "type": "command", "command": "bash \"<HUANMA>/scripts/huanma-hook.sh\" precompact" }] }],
+    "SessionStart": [{ "matcher": "startup|clear|compact", "hooks": [{ "type": "command", "command": "bash \"<HUANMA>/scripts/huanma-hook.sh\" session-start" }] }]
+  }
+}
 ```
 
----
+| 子命令 | 事件 | 作用 |
+|---|---|---|
+| `statusline` | 状态栏 | 显示 `ctx NN%`，并把占用率写入临时文件 |
+| `prompt` | `UserPromptSubmit` | 占用率达到阈值时，向上下文注入一次换马提醒 |
+| `precompact` | `PreCompact` | 按会话计数；本会话已压缩过时拦下**自动**压缩并说明原因，手动 `/compact` 不拦 |
+| `session-start` | `SessionStart` | 压缩后注入“已压缩 N 次”；`startup` / `clear` 时若项目里有 `open` 便签，只提示运行 `/jiema`，不自动执行 |
 
-## 3. 将“接马”做成斜杠命令 `/jiema`
-
-在项目 `.claude/commands/jiema.md` 中放置固定接手协议，新窗口只需 `/clear` → `/jiema`：
-
-```markdown
----
-description: 读取 .huanma/handoff.md 并核对磁盘现状后直接接手当前任务
-allowed-tools: Bash(git status:*)
----
-
-当前磁盘状态：
-!`git status --short`
-
-交接便签：
-@.huanma/handoff.md
-
-请按便签中的职责映射与第一步要求接手：
-1. 先核对上方 git status 与便签中的现场快照，若不一致以磁盘为准并在第一行指出。
-2. 若便签引用了待决冲突 ID，先重查真源并列出具体后果请我拍板；无冲突则用一行说明从哪接手，并在同一轮直接执行第一步（不复述全文，不问是否开始）。
-```
+- **阈值**：环境变量 `HUANMA_CTX_WARN`，默认 60。窗口很大（如 1M）时建议调到 25–30，因为退化主要看绝对长度。
+- **已有状态栏**：不必替换。在原脚本里先 `input=$(cat)`，再加一行 `printf '%s' "$input" | bash "<HUANMA>/scripts/huanma-hook.sh" tap`，后面照常使用 `$input`。
+- **版本**：状态栏的 `context_window.used_percentage` 和 PreCompact 拦截都需要较新的 Claude Code（社区资料称拦截从 v2.1.105 起）。旧版本只会显示提示，压缩照常进行。
+- **风险**：拦截发生时上下文已接近上限，剩余空间可能不够写完便签。60% 提醒是主防线，拦截只是兜底；卡住时手动 `/compact` 一次。
+- 计数和占用率存在 `${TMPDIR:-/tmp}/huanma-<session_id>.*`，按会话隔离，可随时删除。
 
 ---
 
-## 4. 可选 Hooks（用工具代替模型数数与记账）
+## 5. 长期规则放哪（单真源）
 
-1. **压缩计数（`PreCompact` + `SessionStart`）**：
-   - `PreCompact` hook 递增临时会话计数文件；
-   - `SessionStart` hook（matcher: `compact`）向新上下文注入一行提示：`本会话已压缩 N 次，请在下一个闭合点执行换马`。
-2. **用户原始意图留痕（`UserPromptSubmit`）**：
-   - 将用户每条输入追加到本地 `.huanma/user-log.md`（**务必加入 `.gitignore`**，因为原文可能含敏感信息）；换马审计时可对照检查是否有漏记决定，落盘前统一脱敏。
-3. **定向压缩与精确回退**：
-   - 遇到单段失败排查噪音，优先用 `/rewind` 只回退对话、保留代码；
-   - 确需 🟡 卸鞍时，用 `/compact 保留:<核心红线与未闭合现场>` 替代无参压缩。
+Claude Code 有三处会持久化规则：项目 `CLAUDE.md`（随仓库共享）、auto memory（本机、个人）、`.huanma/decisions.json`（任务级）。约定：团队共享的长期规则写 `CLAUDE.md`，个人偏好留在 auto memory，`decisions.json` 只放 `task` 级规则。同一条规则只存一处，其他地方需要时只写引用。
+
+---
+
+## 6. 定向压缩与精确回退
+
+- 噪音集中在连续一段（如一次失败的排查）时，用 `/rewind` 只回退对话、保留代码。
+- 确需 🟡 卸鞍时，用 `/compact 保留:<红线与未闭合现场>`，不要无参压缩。

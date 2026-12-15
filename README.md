@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐎 Huanma Skill (换马) `v1.1`
+# 🐎 Huanma Skill (换马) `v1.2`
 
 **Fresh Context, Same Mission. — 换马不换信，跨模型通用的 AI 上下文交接规程**
 
@@ -23,7 +23,7 @@
 
 Long AI sessions suffer from **Context Rot**. Repeatedly running `/compact` is lossy compression on top of lossy compression—like photocopying a photocopy until hard constraints vanish.
 
-Inspired by Anthropic's *Effective Context Engineering*, Dex Horthy's *Frequent Intentional Compaction (RPI)*, and *Fresh Context Handoff*—and battle-tested by cross-model audits from both **OpenAI Codex** and **Claude Code**—**Huanma v1.1** packages the relay workflow into a lean, zero-dependency `SKILL.md`.
+Inspired by Anthropic's *Effective Context Engineering*, Dex Horthy's *Frequent Intentional Compaction (RPI)*, and *Fresh Context Handoff*—and battle-tested by cross-model audits from both **OpenAI Codex** and **Claude Code**—**Huanma v1.2** packages the relay workflow into a lean, zero-dependency `SKILL.md`.
 
 ---
 
@@ -34,10 +34,10 @@ Inspired by Anthropic's *Effective Context Engineering*, Dex Horthy's *Frequent 
 
 | Move | Chinese | Meaning | When to Use |
 | :--- | :--- | :--- | :--- |
-| 🟢 **Cema** | **策马** *(Ride On)* | Keep current session | Tightly coupled micro-step, high signal-to-noise ratio, no drift. |
+| 🟢 **Cema** | **策马** *(Ride On)* | Keep current session | Default when no trigger fires: tightly coupled micro-steps, no drift. |
 | 🔵 **Tanma** | **探马** *(Send Scout)* | Delegate to **Subagent** | Reading >5 files, >300-line logs, or ≥3 search rounds. Scout returns a ≤300-word summary + `file:line` citations. *(Gracefully degrades to bounded batch reads when subagents aren't available.)* |
 | 🟡 **Xie'an** | **卸鞍** *(Shed Weight)* | Targeted **Compaction** | Stuck mid-task (*External Truth* not yet closed) with noisy logs **and** never compacted yet. Save a sanitized snapshot first, compact noise once, finish the step, then immediately swap horses. |
-| 🔴 **Huanma** | **换马** *(Swap Horse)* | **Fresh Session + Handoff** | Phase boundary, unrelated task switch, already compacted in this window, ≥2 rejected approaches in this window, or repeated user corrections. |
+| 🔴 **Huanma** | **换马** *(Swap Horse)* | **Fresh Session + Handoff** | Phase boundary, unrelated task switch, already compacted in this window, ≥2 rejected approaches in this window, repeated user corrections, or context usage ≥60% at a closed step. |
 
 ---
 
@@ -56,10 +56,10 @@ flowchart TD
     S3 -->|No| S4{"4. Heavy Read Ahead?<br/>>5 files / >300L log / >=3 searches"}
 
     S4 -->|Yes| Tanma["🔵 Tanma (探马)<br/>Read-only isolated Subagent"]
-    S4 -->|No| S5{"5. Remaining 2×2<br/>High Signal-to-Noise?"}
-    S5 -->|Yes| Cema["🟢 Cema (策马)<br/>Continue current session"]
-    S5 -->|No & Unclosed & Never Compacted| Xiean["🟡 Xie'an (卸鞍)<br/>One targeted compact → Finish → 🔴 Huanma"]
-    S5 -->|No & Closed or Unknown| Huanma
+    S4 -->|No| S5{"5. Context >=60% or<br/>User reports bloat/slowdown?"}
+    S5 -->|No| Cema["🟢 Cema (策马)<br/>Continue current session"]
+    S5 -->|Yes & Unclosed & Host Can Compact & Never Compacted| Xiean["🟡 Xie'an (卸鞍)<br/>One targeted compact → Finish → 🔴 Huanma"]
+    S5 -->|Yes & Closed / Unknown / Already Compacted| Huanma
 ```
 
 ---
@@ -67,20 +67,21 @@ flowchart TD
 ## 🛠️ Mid-Flight / Brownfield Adoption | 存量项目中途接入
 
 Already 10 sessions deep into a repo? Calling `huanma` mid-project will **never overwrite existing trackers or hallucinate history**:
-1. **Read-Only Recon**: Inspects `AGENTS.md`, `CLAUDE.md`, `PROJECT_STATE.md`, `TODO.md`, and recent `git log` / `git status`.
-2. **Responsibility Mapping (Single Source of Truth)**: Maps `phase`, `tasks`, `decisions`, `conflicts`, and `failed_approaches` to existing files first—only creates `.huanma/` entries for missing responsibilities (never hijacks an app's own `state.json`).
+1. **Read-Only Recon**: Inspects `AGENTS.md`, `CLAUDE.md`, `PROJECT_STATE.md`, `TODO.md`, and recent `git log` / `git status`, and reuses existing conventions such as `PLANS.md`, `specs/**/tasks.md`, `.kiro/steering/`, `memory-bank/`, `thoughts/`, and `.beads/`.
+2. **Responsibility Mapping (Single Source of Truth)**: Maps `phase`, `tasks`, `decisions`, `conflicts`, `failed_approaches`, and `findings` to existing files first—only creates `.huanma/` entries for missing responsibilities (never hijacks an app's own `state.json`).
 3. **Fact vs. `to_verify` Split**: Only logs verifiable disk/Git facts and current-session user confirmations; missing historical rationale goes to `to_verify` instead of fake `done`/`active` entries.
 4. **3-Question Confirmation Card**: Confirms mapping, current phase + ≤3 redlines, and any past dead-ends before writing the first `handoff.md`.
 
 ---
 
-## 🗂️ External Memory & Key Safeguards (`v1.1`)
+## 🗂️ External Memory & Key Safeguards (`v1.2`)
 
 - **Zero-Placeholder Templates**: Initial `decisions.json` and `state.json` ship strictly with empty arrays `[]`—no dummy `D001`/`T001` IDs and no cross-session `session_meta` counters.
 - **Strict Sanitization & Authorization Guardrails**: Never copies raw stack traces, command outputs, secrets, tokens, or customer PII into `.huanma/` or starter prompts. Handoff notes are verification clues, never permission escalations.
-- **Conflict Gate (`Diff & Conflict`)**: `global` rules live in always-loaded `AGENTS.md`/`CLAUDE.md`; `task` rules bind `task_id`; `once` exceptions aren't persisted unless tracked with `operation_id`. Conflicts store structured `old_ids + candidate + status` and pause only affected actions.
-- **High-Effectiveness Starter Prompt**: Output in chat only (never duplicated inside `handoff.md`), with pre-evaluated conflict blocks, inline redlines (with reasons), relevant `failed_approaches` (with preconditions), concrete Step 1 + completion criteria, and disk verification first.
-- **Optional Client Adapter**: Includes [`references/claude-code.md`](references/claude-code.md) for Claude Code native subagent (`tanma`), `/jiema` slash command, and optional `PreCompact`/`UserPromptSubmit` hooks.
+- **Conflict Gate (`Diff & Conflict`)**: `global` rules live in always-loaded `AGENTS.md`/`CLAUDE.md`; `task` rules bind `task_id`; single-use exceptions are never persisted. Conflicts store structured `old_ids + candidate + status` and pause only affected actions.
+- **Handoff Lifecycle (new in v1.2)**: Each `handoff.md` carries an `open` / `consumed` status and a Git baseline. A fresh session that finds the note already consumed, or new commits the note doesn't mention, reports the drift instead of replaying stale steps.
+- **High-Effectiveness Starter Prompt**: Output in chat only (never duplicated inside `handoff.md`), with pre-evaluated conflict blocks, inline redlines (with reasons), relevant pitfalls and discoveries (with evidence), a smoke check before Step 1 (new in v1.2), concrete Step 1 + completion criteria, and disk verification first.
+- **Optional Client Adapter**: [`references/claude-code.md`](references/claude-code.md) covers a read-only audit subagent (`tanma`), a user-level `/jiema` command, and [`scripts/huanma-hook.sh`](scripts/huanma-hook.sh) — a jq-free hook script for context-usage warnings, blocking a second auto-compaction, and pointing new sessions to an open handoff.
 
 ---
 
@@ -106,23 +107,29 @@ git clone https://github.com/jckli324036-max/huanma-skill.git ~/.claude/skills/h
 
 ```text
 huanma-skill/
-├── SKILL.md                          # Core cross-model Agent Skill (v1.1)
+├── SKILL.md                          # Core cross-model Agent Skill (v1.2)
 ├── README.md                         # English + Bilingual overview
 ├── README.zh-CN.md                   # Simplified Chinese documentation
 ├── LICENSE                           # MIT License
 ├── references/
-│   ├── conflict-and-schema.md        # Scope rules, conflict schema, archiving
+│   ├── conflict-and-schema.md        # Guardrail details, scope rules, conflict schema, handoff lifecycle, archiving
 │   └── claude-code.md                # Optional Claude Code subagent/command/hooks guide
+├── scripts/
+│   └── huanma-hook.sh                # Optional Claude Code hooks + statusline (bash, no jq)
 └── templates/
-    ├── decisions.json                # Empty v1.1 decision & conflict ledger
-    ├── state.json                    # Empty v1.1 state machine & failed_approaches
-    ├── handoff.md                    # Single-use relay note with responsibility mapping
+    ├── decisions.json                # Empty v1.2 decision & conflict ledger
+    ├── state.json                    # Empty v1.2 state, failed_approaches & findings
+    ├── handoff.md                    # Single-use relay note with status, baseline & smoke check
     ├── starter-prompt.md             # Chat-only fresh-session starter prompt template
-    └── agents-snippet.md             # 3-bullet AGENTS.md / CLAUDE.md mount snippet
+    ├── agents-snippet.md             # 3-bullet AGENTS.md / CLAUDE.md mount snippet
+    └── claude-code/
+        ├── jiema.md                  # /jiema command (copy to <CFG>/commands/)
+        └── tanma.md                  # Read-only audit subagent (copy to <CFG>/agents/)
 ```
 
 ---
 
 ## 🗺️ Roadmap
-- **v1.1 (Current)**: Cross-model `SKILL.md` hardened by Codex + Claude audits, Mid-Flight Onboarding, responsibility mapping, strict sanitization, and Claude Code adapter reference.
+- **v1.1**: Cross-model `SKILL.md` hardened by Codex + Claude audits, Mid-Flight Onboarding, responsibility mapping, strict sanitization, and Claude Code adapter reference.
+- **v1.2 (Current)**: Handoff lifecycle with staleness check, smoke check before Step 1, pitfalls & discoveries, context-usage trigger, and a Claude Code hook script — with a shorter `SKILL.md`.
 - **v2.0 (Planned)**: Dedicated lightweight context-dashboard plugins per client (**Antigravity**, **Claude Code**, **Codex**).

@@ -1,9 +1,16 @@
-# 🐎 Huanma Skill（换马）`v1.1` — 换马不换信的跨模型 AI 上下文交接规程
+# 🐎 Huanma Skill（换马）`v1.2` — 换马不换信的跨模型 AI 上下文交接规程
 
 > **平路策马，脏活派探马，半路太重先卸鞍，到站或累了立刻换马。**
 > [English README](README.md)
 
-**Huanma（换马）** 是一套轻量、跨模型通用的 **Agent Skill（`SKILL.md`）**，适用于 **OpenAI Codex、Claude Code、Antigravity、Cursor** 等任意支持自定义 Skill 或规则文件的 AI 工具。`v1.1` 已融合 **Codex 工程边界评审**与 **Claude 提示词与原生机制评审** 的全部核心改进，并新增**存量项目中途接入（Mid-Flight Onboarding）**流程。
+**Huanma（换马）** 是一套轻量、跨模型通用的 **Agent Skill（`SKILL.md`）**，适用于 **OpenAI Codex、Claude Code、Antigravity、Cursor** 等任意支持自定义 Skill 或规则文件的 AI 工具。`v1.1` 融合了 **Codex 工程边界评审**与 **Claude 提示词与原生机制评审**，并新增**存量项目中途接入（Mid-Flight Onboarding）**流程。
+
+`v1.2` 补上接手侧的验证闭环，SKILL.md 反而更短：
+- **便签生命周期**：便签带 `open / consumed` 状态和 Git 基线；已接手过或基线漂移时，新窗口只汇报差异、不执行旧步骤。
+- **开局验证**：新窗口先跑一条冒烟检查，不在坏状态上继续开发。
+- **坑与发现**：除了废案，还记录花代价才弄清的事实和顺手发现的遗留问题。
+- **上下文占用阈值**：占用 ≥60% 成为可观察的换马信号，取代“信噪比”这类模型无法自测的判断。
+- **Claude Code 增强**：hook 脚本负责占用提醒、拦截第二次自动压缩、开窗提示未接手的便签。
 
 ---
 
@@ -19,17 +26,17 @@
 
 | 招式 | 工程本质 | 适用场景 |
 |---|---|---|
-| **🟢 策马** | 继续当前对话 | 紧密耦合小步，信噪比高，未跑偏 |
+| **🟢 策马** | 继续当前对话 | 未命中任何触发条件时的默认动作：紧密耦合的小步，未跑偏 |
 | **🔵 探马** | 派只读子 Agent / 限范围检索 | 预计读 >5 个文件、>300 行日志或 ≥3 轮搜索，只带回 ≤300 字摘要 + `文件:行号` 证据 |
-| **🟡 卸鞍** | 定向压缩收尾 | 卡在半山腰（现场未闭合）且本窗从未压缩过；**先写脱敏现场快照**，再压缩一次收尾并立刻换马 |
-| **🔴 换马** | 开新对话 + 干净交接 | 大阶段完成、切换无关新任务（轻量 `/clear`）、本窗已压缩过、本窗新否决 ≥2 方案或用户重复纠正 |
+| **🟡 卸鞍** | 定向压缩收尾 | 卡在半山腰（现场未闭合）且宿主支持主动压缩、本窗从未压缩过；**先写脱敏现场快照**，再压缩一次收尾并立刻换马（能力或次数未知则直接换马） |
+| **🔴 换马** | 开新对话 + 干净交接 | 大阶段完成、切换无关新任务（轻量 `/clear`）、本窗已压缩过、本窗新否决 ≥2 方案、用户重复纠正，或上下文占用 ≥60% / 过长变慢且已闭合 |
 
 ---
 
 ## 🛠️ 已经开发了很多轮的存量项目，怎么中途接入？
 
 直接调用 `huanma`，它会走 **4 步只读侦察 → 职责映射 → 事实/待核实切分 → 3 问确认卡**：
-1. 先只读扫描 `AGENTS.md` / `CLAUDE.md` / `PROJECT_STATE.md` / `TODO.md` 与 `git log` / `git status`；
+1. 先只读扫描 `AGENTS.md` / `CLAUDE.md` / `PROJECT_STATE.md` / `TODO.md` 与 `git log` / `git status`，并识别 `PLANS.md`、`specs/**/tasks.md`、`.kiro/steering/`、`memory-bank/`、`thoughts/`、`.beads/` 等已有约定；
 2. 按职责复用现有真源，**绝不覆盖已有状态文件，也不误把应用自己的 `state.json` 当账本**；
 3. 只把可验证的磁盘/Git 事实和本轮确认落盘，旧对话里缺失的历史理由全部标为 `to_verify`，绝不脑补成 `done`；
 4. 弹出 3 问确认卡（映射对不对、阶段与 ≤3 条红线准不准、有没有历史大坑），你点头后再正式建账与生成首份 `handoff.md`。
@@ -47,4 +54,4 @@
    > “用 `huanma` 判断一下现在该继续、压缩还是换新对话，检查决策冲突并准备交接。”
 3. **常驻轻模式（可选）**：按需将 [`templates/agents-snippet.md`](templates/agents-snippet.md) 中的 3 条片段贴进项目的 `AGENTS.md` 或 `CLAUDE.md`。
 
-完整规程见 [`SKILL.md`](SKILL.md)，Schema 与冲突细则见 [`references/conflict-and-schema.md`](references/conflict-and-schema.md)。
+完整规程见 [`SKILL.md`](SKILL.md)，护栏、Schema 与冲突细则见 [`references/conflict-and-schema.md`](references/conflict-and-schema.md)，Claude Code 的子 Agent、`/jiema` 命令与 hooks 见 [`references/claude-code.md`](references/claude-code.md)。
