@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Huanma (换马) lifecycle hooks for Antigravity (hooks.json) — v1.3.1.
+"""Huanma (换马) lifecycle hooks for Antigravity (hooks.json) — v1.4.
 
 Zero third-party dependencies (Python 3 stdlib only). Safe under Windows GBK/CP936
 pipes, concurrent invocations, untrusted relative paths, hardlinks, and corrupted state.
@@ -281,13 +281,13 @@ def handle_pre_invocation(payload: dict) -> dict:
             {
                 "systemMessage": {
                     "systemMessage": (
-                        f"[huanma] 当前会话偏长（{reason_text}）："
-                        "请在下一个自然闭合点提示用户考虑按 huanma 换马（不打断当前未闭合的安全步骤）。"
+                        f"[huanma] 体检提醒：当前会话较长（{reason_text}）。"
+                        "若历史仍是正资产且产出稳定可继续策马；若已到阶段断点或开始偏航，请按 huanma 评估卸鞍或换马。"
                     ),
                     "metadata": {
                         "user_markdown": (
-                            f"**[huanma]** 当前会话已较长（{reason_text}），"
-                            "建议在下一个闭合点执行 `huanma` 换马交接。"
+                            f"**[huanma] 体检提醒**：当前会话较长（{reason_text}）。"
+                            "状态顺畅可继续；若感觉变慢或到阶段断点，可说“用换马看看现在该怎么处理”。"
                         )
                     },
                 }

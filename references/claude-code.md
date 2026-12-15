@@ -53,11 +53,13 @@ macOS / Linux：`ln -s ~/.agents/skills/huanma "${CLAUDE_CONFIG_DIR:-$HOME/.clau
 | 子命令 | 事件 | 作用 |
 |---|---|---|
 | `statusline` | 状态栏 | 显示 `ctx NN%`，原子写入会话占用率 |
-| `prompt` | `UserPromptSubmit` | 占用率达到阈值时，用原子独占标记向上下文注入一次换马提醒 |
-| `precompact` | `PreCompact` | 仅检查已完成压缩标记（不提前计数）；已压缩过时拦下**自动**压缩（`exit 2`），手动 `/compact` 不拦 |
-| `session-start` | `SessionStart` | `compact` 时置位已完成压缩标记并注入提醒；`startup` / `clear` 时若便签头部有唯一 `open` 状态，输出固定安全提醒（不回传仓库自由文本），提示运行 `/jiema` |
+| `prompt` | `UserPromptSubmit` | 占用率达到阈值时，用原子独占标记发出一次**体检提醒**（不强迫换马） |
+| `precompact` | `PreCompact` | 默认不硬拦；仅在显式设 `HUANMA_CC_BLOCK_SECOND_AUTO=1` 且已压缩过时拦下**自动**压缩（`exit 2`），手动 `/compact` 不拦 |
+| `session-start` | `SessionStart` | `compact` 时置位已压缩标记并发出**体检提醒**（产出仍稳可继续策马）；`startup` / `clear` 时若便签头部有唯一 `open` 状态，输出固定安全提醒，提示运行 `/jiema` |
 
-- **阈值**：环境变量 `HUANMA_CTX_WARN`，默认 60。窗口很大（如 1M）时建议调到 25–30，因为退化主要看绝对长度。
+- **可调环境变量**：
+  - `HUANMA_CTX_WARN`：体检提醒阈值，默认 `60`。窗口很大（如 1M）时建议调到 25–30。
+  - `HUANMA_CC_BLOCK_SECOND_AUTO`：默认关闭（`0`），因为部分会话多次压缩后仍能稳定工作；如个人希望严格禁止第二次自动压缩，显式设为 `1` 即可。
 - **已有状态栏**：不必替换。在原脚本里先 `input=$(cat)`，再加一行 `printf '%s' "$input" | bash "<HUANMA>/scripts/huanma-hook.sh" tap`，后面照常使用 `$input`。
 - **版本**：状态栏的 `context_window.used_percentage` 和 PreCompact 拦截都需要较新的 Claude Code（社区资料称拦截从 v2.1.105 起）。旧版本只会显示提示，压缩照常进行。
 - **风险**：拦截发生时上下文已接近上限，剩余空间可能不够写完便签。60% 提醒是主防线，拦截只是兜底；卡住时手动 `/compact` 一次。

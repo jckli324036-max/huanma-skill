@@ -53,7 +53,7 @@ Antigravity 按以下优先级从高到低发现自定义技能：
 | 子命令 | 事件 | 作用 |
 |---|---|---|
 | `session-start` | `SessionStart` | 若项目 `.huanma/handoff.md` 头部存在唯一 `open` 状态，通过 `injectSteps` 输出固定提醒，不自动执行 |
-| `pre-invocation` | `PreInvocation` | 仅在每轮用户输入开始（`invocationNum == 0`）检查 `initialNumSteps` 与 `transcriptPath` 体积；超阈值时每会话仅注入一次换马提醒 |
+| `pre-invocation` | `PreInvocation` | 仅在每轮用户输入开始（`invocationNum == 0`）检查 `initialNumSteps` 与 `transcriptPath` 体积；超阈值时每会话仅注入一次**体检提醒**（状态顺畅可继续，不强迫换马） |
 
 - **状态目录与安全边界**：仅当 `artifactDirectoryPath` 规范化后为绝对路径且位于当前用户主目录或系统临时目录内时，才写入其 `scratch/` 子目录；相对路径或异常路径自动回退至用户专属临时目录。会话 ID 使用 SHA-256 截断摘要防碰撞。
 - **可调阈值**：

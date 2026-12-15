@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Huanma (换马) lifecycle hooks for OpenAI Codex CLI (hooks.json) — v1.3.1.
+"""Huanma (换马) lifecycle hooks for OpenAI Codex CLI (hooks.json) — v1.4.
 
 Zero third-party dependencies (Python 3 stdlib only). Safe under Windows GBK/CP936
 pipes, concurrent processes, hardlink/symlink targets, and corrupted state files.
@@ -217,7 +217,7 @@ def handle_session_start(payload: dict) -> int:
                 save_state_atomic(p, st)
         emit_context(
             "SessionStart",
-            "[huanma] 本会话已完成过上下文压缩：按 huanma 规则不再二次压缩，请在下一个闭合点执行换马。",
+            "[huanma] 体检提醒：本会话已完成过上下文压缩。若关键规则与产出仍准确可继续策马；若出现忘规矩、丢细节或已到阶段断点，请按 huanma 换马。",
         )
         return 0
 
@@ -277,7 +277,7 @@ def handle_prompt(payload: dict) -> int:
     if should_warn:
         emit_context(
             "UserPromptSubmit",
-            f"[huanma] 上下文负载偏高（{'，'.join(reasons)}）：到下一个闭合点请按 huanma 换马。",
+            f"[huanma] 体检提醒：当前会话负载偏高（{'，'.join(reasons)}）。若产出仍稳可继续；若历史已成拖累或到阶段断点，请按 huanma 评估策马 / 卸鞍 / 换马。",
         )
     return 0
 
@@ -302,8 +302,8 @@ def handle_precompact(payload: dict) -> int:
             {
                 "continue": False,
                 "stopReason": (
-                    "[huanma] 本会话已压缩过，已中止本次自动压缩：请先按 huanma 换马"
-                    "（写脱敏快照并生成开场词）。确需压缩请手动执行或取消 HUANMA_CODEX_BLOCK_SECOND_AUTO=1。"
+                    "[huanma] 本会话已压缩过，已按配置中止本次自动压缩：请先按 huanma 评估是否换马"
+                    "（或先写脱敏快照再继续）。确需压缩请手动执行或取消 HUANMA_CODEX_BLOCK_SECOND_AUTO=1。"
                 ),
             }
         )

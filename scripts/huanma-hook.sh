@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# huanma 的 Claude Code hooks（v1.3.1，可选，其他客户端用不到）。纯 bash，不依赖 jq。
+# huanma 的 Claude Code hooks（v1.4，可选，其他客户端用不到）。纯 bash，不依赖 jq。
 # 配置方法见 references/claude-code.md §4。
 # 子命令：statusline | tap | prompt | precompact | session-start
-# 环境变量：HUANMA_CTX_WARN（上下文占用提醒阈值，默认 60）
+# 环境变量：
+#   HUANMA_CTX_WARN              上下文占用体检提醒阈值（默认 60）
+#   HUANMA_CC_BLOCK_SECOND_AUTO  设为 1 时拦截第二次自动压缩（默认 0，仅体检提醒不硬拦）
 
 input=$(cat)
 flat=$(printf '%s' "$input" | tr -d '\r\n')
@@ -83,21 +85,21 @@ case "${1:-}" in
     if [ "$pct" -ge "$warn" ] 2>/dev/null; then
       # 原子独占创建标记，防止并发重复提醒
       if ( set -o noclobber; : > "$state.warned" ) 2>/dev/null; then
-        echo "[huanma] 上下文已用 ${pct}%（提醒阈值 ${warn}%）：到下一个闭合点请按 huanma 换马。"
+        echo "[huanma] 体检提醒：上下文已用 ${pct}%（阈值 ${warn}%）。若产出仍稳可继续；若历史已成拖累或到阶段断点，请按 huanma 评估策马 / 卸鞍 / 换马。"
       fi
     fi ;;
   precompact)
-    # 只检查已完成压缩标记，不提前把尝试记成成功
+    # 仅在显式开启 HUANMA_CC_BLOCK_SECOND_AUTO=1 且已完成过压缩时拦截自动压缩；默认不硬拦
     [ -n "$state" ] || exit 0
-    if [ "$(field trigger)" = auto ] && [ -f "$state.compacted" ]; then
-      echo "[huanma] 本会话已完成过上下文压缩，已拦下本次自动压缩：请先按 huanma 换马（写脱敏快照，生成开场词）。确需压缩请手动 /compact。" >&2
+    if [ "${HUANMA_CC_BLOCK_SECOND_AUTO:-0}" = "1" ] && [ "$(field trigger)" = auto ] && [ -f "$state.compacted" ]; then
+      echo "[huanma] 本会话已完成过上下文压缩，已按配置拦下本次自动压缩：请先按 huanma 评估是否换马。确需继续压缩请手动 /compact 或取消 HUANMA_CC_BLOCK_SECOND_AUTO=1。" >&2
       exit 2
     fi ;;
   session-start)
     case $(field source) in
       compact)
         [ -n "$state" ] && write_atomic "$state.compacted" "1" 2>/dev/null || true
-        echo "[huanma] 本会话已完成过上下文压缩：按 huanma 规则不再二次压缩，在下一个闭合点换马。" ;;
+        echo "[huanma] 体检提醒：本会话已完成过压缩。若关键规则与产出仍准确可继续策马；若出现忘规矩、丢细节或已到阶段断点，请按 huanma 换马。" ;;
       startup|clear)
         if has_single_open_handoff; then
           echo "[huanma] 检测到未接手的交接便签（.huanma/handoff.md）。要接手请运行 /jiema；不接手可忽略。"

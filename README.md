@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🐎 Huanma Skill (换马) `v1.3.1`
+# 🐎 Huanma Skill (换马) `v1.4`
 
-**Keep Going, Send a Scout, Compact Once, or Swap to a Fresh Chat? — 换马：一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话**
+**Keep Going, Send a Scout, Compact, or Swap to a Fresh Chat? — 换马：一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话**
 
-*A lightweight, model-agnostic Agent Skill (`SKILL.md`) that diagnoses your AI chat health and picks the right move—continue, delegate to a subagent, do one safe compaction, or hand off cleanly to a fresh chat.*
+*A lightweight, model-agnostic Agent Skill (`SKILL.md`) that diagnoses whether your chat history is still helping or dragging you down—and picks the right move: continue, delegate to a subagent, compact safely, or hand off cleanly to a fresh chat.*
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-SKILL.md-blue?style=flat-square)](#how-to-use-3-simple-sentences)
 [![Works Everywhere](https://img.shields.io/badge/Works_With-Codex_%7C_Claude_Code_%7C_Antigravity_%7C_Cursor-brightgreen?style=flat-square)](#install-in-30-seconds)
@@ -29,14 +29,15 @@ You **never** need to memorize commands, JSON schemas, or technical terms. Just 
 
 ### 1️⃣ Check your chat health & get the right move (anytime!)
 Say:
-> **"Use `huanma` to check our chat: should we keep going, send a subagent, compact once, or start a fresh chat?"**
+> **"Use `huanma` to check our chat: should we keep going, send a subagent, compact, or start a fresh chat?"**
 > *(中文直接说：**“用换马帮我看看，现在该继续聊、派子代理、压缩，还是开新对话？”**)*
 
-**What happens automatically:**
-- **🟢 Keep going (`策马`)** → Tells you the chat is still clean, no action needed.
-- **🔵 Send a subagent (`探马`)** → Offloads heavy file/log reading to a scout so your main chat stays spotless.
-- **🟡 Compact once (`卸鞍`)** → If you're stuck mid-step and haven't compacted yet, safely saves a snapshot first, trims noise once to finish the step, then hands off.
-- **🔴 Start a fresh chat (`换马`)** → Checks for any rule contradictions in plain language, saves progress/rules/pitfalls, and prints **one ready-to-copy message** for your new chat.
+**How Huanma decides (First Principles — not dumb counters!):**
+Huanma does **not** force a new chat just because you hit 1 compaction or 60% context (some healthy chats work fine even after 3+ compactions!). It asks one real question: **Is the current chat history still helping your next step, or has it become zero-value / toxic / degraded?**
+- **🟢 Keep going (`策马`)** → History is still helping and output is sharp (even if already compacted before!).
+- **🔵 Send a subagent (`探马`)** → Chat is healthy, but heavy file/log reading is ahead—offload it so your main chat stays clean.
+- **🟡 Compact (`卸鞍`)** → Stuck mid-step with heavy context, but history isn't toxic or degraded—save a safe snapshot first, trim noise, and keep finishing the step.
+- **🔴 Start a fresh chat (`换马`)** → Triggered only for real reasons: **stage/task switched** (old history has zero value), **toxic history** (≥2 rejected dead-ends or major pivot polluting attention), or **real degradation** (forgetting rules, repeated corrections, or quality drop after compaction). Checks contradictions in plain language, saves state, and prints **one ready-to-copy message** for your new chat.
 
 ### 2️⃣ Picking up in the new chat (zero amnesia, starts immediately)
 1. Open a **new chat** (or run `/clear`).
@@ -61,18 +62,18 @@ Say:
 
 | Move | Plain-English Meaning | What You Do |
 | :--- | :--- | :--- |
-| 🟢 **Cema (策马)** | **Keep going** — chat is still fresh and focused | Nothing—just keep chatting. |
+| 🟢 **Cema (策马)** | **Keep going** — history is still helping and output is solid *(even after multiple compactions)* | Nothing—just keep chatting. |
 | 🔵 **Tanma (探马)** | **Send a scout (Subagent)** — heavy file/log reading ahead | AI delegates the noisy search and keeps only a short summary, so your main chat stays clean. |
-| 🟡 **Xie'an (卸鞍)** | **Quick trim** — stuck mid-step with messy logs, never compressed yet | AI saves your current work safely first, trims noise once to finish the step, then hands off. |
-| 🔴 **Huanma (换马)** | **Switch to a new chat** — stage done, new topic, already compressed once, or AI keeps repeating mistakes | Copy the ready-made message into a new chat and continue immediately. |
+| 🟡 **Xie'an (卸鞍)** | **Compact to shed weight** — stuck mid-step with heavy chat, no toxic history or drift | AI saves your current work safely first, compacts noise, and keeps finishing the step. |
+| 🔴 **Huanma (换马)** | **Switch to a new chat** — stage/task switched, toxic dead-ends (≥2 rejected / major pivot), or real degradation | Copy the ready-made message into a new chat and continue immediately. |
 
 ```mermaid
 flowchart LR
-    A["💬 Chatting with AI"] --> B{"How's the chat?"}
-    B -->|Fresh & focused| C["🟢 Keep Going (策马)"]
-    B -->|Big search / 300+ lines log| D["🔵 Send Scout (探马)<br/>Keep main chat clean"]
-    B -->|Mid-step & messy<br/>Never compacted yet| E["🟡 Save Snapshot → Trim Once (卸鞍)<br/>Finish step, then switch"]
-    B -->|Stage done / New topic /<br/>Already compacted / Repeating errors| F["🔴 Swap Horse (换马)<br/>Save state → Copy starter message → New Chat!"]
+    A["💬 Chatting with AI<br/>(Usage % / Compaction count = Check-in light only)"] --> B{"Is history still helping?"}
+    B -->|Yes & output is sharp| C["🟢 Keep Going (策马)<br/>Even if compacted 3+ times"]
+    B -->|Healthy, but big search / 300+L log ahead| D["🔵 Send Scout (探马)<br/>Keep main chat clean"]
+    B -->|Mid-step & heavy,<br/>not toxic or degraded| E["🟡 Save Snapshot → Compact (卸鞍)<br/>Keep finishing the step"]
+    B -->|Stage/task switched /<br/>Toxic dead-ends / Real drift| F["🔴 Swap Horse (换马)<br/>Save state → Copy starter message → New Chat!"]
 ```
 
 ---
@@ -111,14 +112,14 @@ Out of the box, `SKILL.md` works on **every** model with zero setup. If you also
 
 | Client | Setup Guide | What It Adds |
 | :--- | :--- | :--- |
-| **Claude Code** | [`references/claude-code.md`](references/claude-code.md) | Statusbar `%` alert, `/jiema` one-command pickup, read-only `tanma` subagent, blocks 2nd auto-compact |
-| **OpenAI Codex CLI** | [`references/codex.md`](references/codex.md) | `SessionStart` open-handoff alert, turn/log-size warning, opt-in `continue:false` on 2nd auto-compact, `tanma.toml` |
-| **Antigravity** | [`references/antigravity.md`](references/antigravity.md) | `SessionStart` open-handoff notice, debounced step/transcript-size warning, built-in `research` scout |
+| **Claude Code** | [`references/claude-code.md`](references/claude-code.md) | Statusbar `%` check-in alert, `/jiema` one-command pickup, read-only `tanma` subagent, opt-in 2nd auto-compact stop |
+| **OpenAI Codex CLI** | [`references/codex.md`](references/codex.md) | `SessionStart` open-handoff alert, turn/log-size check-in, opt-in `continue:false` on 2nd auto-compact, `tanma.toml` |
+| **Antigravity** | [`references/antigravity.md`](references/antigravity.md) | `SessionStart` open-handoff notice, debounced step/transcript-size check-in, built-in `research` scout |
 
 ### Repository Structure
 ```text
 huanma-skill/
-├── SKILL.md                          # Core natural-language SOP (v1.3.1, works everywhere)
+├── SKILL.md                          # Core natural-language SOP (v1.4, works everywhere)
 ├── README.md                         # English + Bilingual quick guide (this file)
 ├── README.zh-CN.md                   # Foolproof Chinese guide
 ├── LICENSE                           # MIT License

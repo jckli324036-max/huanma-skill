@@ -40,15 +40,15 @@
 
 | 子命令 | 事件 | 协议行为 | 作用 |
 |---|---|---|---|
-| `session-start` | `SessionStart` | 输出 `hookSpecificOutput.additionalContext` | `startup / clear / resume` 时若 `.huanma/handoff.md` 头部存在唯一 `open` 状态，输出固定安全提醒（不回传文件内容、不处理 `fork`）；`compact` 时设置 `has_compacted=true` 并提醒下个闭合点换马 |
-| `prompt` | `UserPromptSubmit` | 输出 `hookSpecificOutput.additionalContext` | 统计主会话轮次（自动跳过带 `agent_id` 的 V1 子任务）与 `transcript_path` 体积，任一超阈值时每会话仅提醒一次 |
-| `precompact` | `PreCompact` | **不靠 `exit 2`**；需中止时输出 `{"continue": false, "stopReason": "..."}` 并 `exit 0` | 只读查询 `has_compacted`（不提前计数）；仅当显式开启拦截且 `trigger=="auto"` 时中止第二次自动压缩 |
+| `session-start` | `SessionStart` | 输出 `hookSpecificOutput.additionalContext` | `startup / clear / resume` 时若 `.huanma/handoff.md` 头部存在唯一 `open` 状态，输出固定安全提醒（不回传文件内容、不处理 `fork`）；`compact` 时置位 `has_compacted=true` 并发出**体检提醒**（产出仍稳可继续策马） |
+| `prompt` | `UserPromptSubmit` | 输出 `hookSpecificOutput.additionalContext` | 统计主会话轮次（自动跳过带 `agent_id` 的 V1 子任务）与 `transcript_path` 体积，任一超阈值时每会话仅发一次**体检提醒** |
+| `precompact` | `PreCompact` | **不靠 `exit 2`**；需中止时输出 `{"continue": false, "stopReason": "..."}` 并 `exit 0` | 只读查询 `has_compacted`；默认不硬拦，仅当显式设 `HUANMA_CODEX_BLOCK_SECOND_AUTO=1` 且 `trigger=="auto"` 时中止第二次自动压缩 |
 | `postcompact` | `PostCompact` | **不输出 JSON 上下文**（静默更新状态） | 压缩真正完成后幂等置位 `has_compacted=true`（取消或失败的压缩不产生虚假计数） |
 
 - **可调环境变量**：
-  - `HUANMA_CODEX_TURNS_WARN`：轮次预警阈值，默认 `25`；
-  - `HUANMA_CODEX_TRANSCRIPT_KB`：会话日志体积阈值（KiB），默认 `256`；
-  - `HUANMA_CODEX_BLOCK_SECOND_AUTO`：**默认关闭（`"0"`）**，因为上下文已耗尽时硬中止可能阻碍生成交接内容；仅当明确设为 `"1"` 时在 `PreCompact` 返回 `continue: false` 中止第二次自动压缩。
+  - `HUANMA_CODEX_TURNS_WARN`：轮次体检阈值，默认 `25`；
+  - `HUANMA_CODEX_TRANSCRIPT_KB`：会话日志体检阈值（KiB），默认 `256`；
+  - `HUANMA_CODEX_BLOCK_SECOND_AUTO`：**默认关闭（`"0"`）**，因为压缩次数只是体检信号而非强制换马依据，且上下文耗尽时硬中止可能阻碍生成交接内容；仅当明确设为 `"1"` 时才中止第二次自动压缩。
 
 ---
 
