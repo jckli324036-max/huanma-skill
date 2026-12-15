@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "project": "<project-name>",
+  "updated_at": "YYYY-MM-DD",
+  "current_phase": "<current-phase>",
+  "session_meta": {
+    "handoff_count": 0,
+    "last_action": "init",
+    "compactions_in_current_session": 0
+  },
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "示例任务",
+      "status": "pending",
+      "evidence": null,
+      "updated_at": "YYYY-MM-DD"
+    }
+  ],
+  "failed_approaches": [
+    {
+      "id": "F001",
+      "approach": "示例：已尝试并证伪的方案",
+      "why_failed": "说明失败原因或被用户否决的原因，防止新对话重踩坑。",
+      "date": "YYYY-MM-DD"
+    }
+  ],
+  "key_files": []
+}
