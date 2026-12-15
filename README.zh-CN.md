@@ -1,9 +1,9 @@
-# 🐎 Huanma Skill（换马）— 换马不换信的跨模型 AI 上下文交接规程
+# 🐎 Huanma Skill（换马）`v1.1` — 换马不换信的跨模型 AI 上下文交接规程
 
 > **平路策马，脏活派探马，半路太重先卸鞍，到站或累了立刻换马。**
 > [English README](README.md)
 
-**Huanma（换马）** 是一套轻量、跨模型通用的 **Agent Skill（`SKILL.md`）**，适用于 **OpenAI Codex、Claude Code、Antigravity、Cursor** 等任意支持自定义 Skill 或规则文件的 AI 工具。
+**Huanma（换马）** 是一套轻量、跨模型通用的 **Agent Skill（`SKILL.md`）**，适用于 **OpenAI Codex、Claude Code、Antigravity、Cursor** 等任意支持自定义 Skill 或规则文件的 AI 工具。`v1.1` 已融合 **Codex 工程边界评审**与 **Claude 提示词与原生机制评审** 的全部核心改进，并新增**存量项目中途接入（Mid-Flight Onboarding）**流程。
 
 ---
 
@@ -15,14 +15,24 @@
 
 ---
 
-## 🏇 驿站四招（围绕 2×2 极简矩阵）
+## 🏇 驿站四招（从上往下，命中即停）
 
 | 招式 | 工程本质 | 适用场景 |
 |---|---|---|
 | **🟢 策马** | 继续当前对话 | 紧密耦合小步，信噪比高，未跑偏 |
-| **🔵 探马** | 派子 Agent / 临时侦察窗 | 大范围调研、翻多文件、看长日志，只带回 ≤300 字结论；换马前必要时派只读探马核验磁盘真值 |
-| **🟡 卸鞍** | 定向压缩收尾 | 卡在半山腰（现场未落盘）且混入大量一次性噪音，先减负收尾落盘，闭合立刻换马 |
-| **🔴 换马** | 开新对话 + 干净交接 | 大阶段切换（RPI）、任务类型切换（Mode Switch）、已压缩 ≥1 次、堆积 ≥2 个废案或出现腐烂信号 |
+| **🔵 探马** | 派只读子 Agent / 限范围检索 | 预计读 >5 个文件、>300 行日志或 ≥3 轮搜索，只带回 ≤300 字摘要 + `文件:行号` 证据 |
+| **🟡 卸鞍** | 定向压缩收尾 | 卡在半山腰（现场未闭合）且本窗从未压缩过；**先写脱敏现场快照**，再压缩一次收尾并立刻换马 |
+| **🔴 换马** | 开新对话 + 干净交接 | 大阶段完成、切换无关新任务（轻量 `/clear`）、本窗已压缩过、本窗新否决 ≥2 方案或用户重复纠正 |
+
+---
+
+## 🛠️ 已经开发了很多轮的存量项目，怎么中途接入？
+
+直接调用 `huanma`，它会走 **4 步只读侦察 → 职责映射 → 事实/待核实切分 → 3 问确认卡**：
+1. 先只读扫描 `AGENTS.md` / `CLAUDE.md` / `PROJECT_STATE.md` / `TODO.md` 与 `git log` / `git status`；
+2. 按职责复用现有真源，**绝不覆盖已有状态文件，也不误把应用自己的 `state.json` 当账本**；
+3. 只把可验证的磁盘/Git 事实和本轮确认落盘，旧对话里缺失的历史理由全部标为 `to_verify`，绝不脑补成 `done`；
+4. 弹出 3 问确认卡（映射对不对、阶段与 ≤3 条红线准不准、有没有历史大坑），你点头后再正式建账与生成首份 `handoff.md`。
 
 ---
 
@@ -32,8 +42,9 @@
    ```bash
    git clone https://github.com/jckli324036-max/huanma-skill.git ~/.agents/skills/huanma
    ```
-2. **按需调用**：准备换窗口或觉得 AI 变慢变笨时，直接说：
-   > “用 `huanma` 判断一下现在该继续、压缩还是换新对话，检查决策冲突并生成交接提示词。”
-3. **常驻轻模式（推荐）**：把 [`templates/agents-snippet.md`](templates/agents-snippet.md) 中的 5 行片段贴进项目的 `AGENTS.md` 或 `CLAUDE.md`。
+   *(Claude Code 用户若使用自定义 `CLAUDE_CONFIG_DIR`，见 [`references/claude-code.md`](references/claude-code.md) 一行命令建立目录联结。)*
+2. **按需调用 / 中途接入**：直接说：
+   > “用 `huanma` 判断一下现在该继续、压缩还是换新对话，检查决策冲突并准备交接。”
+3. **常驻轻模式（可选）**：按需将 [`templates/agents-snippet.md`](templates/agents-snippet.md) 中的 3 条片段贴进项目的 `AGENTS.md` 或 `CLAUDE.md`。
 
-完整规程见 [`SKILL.md`](SKILL.md)。
+完整规程见 [`SKILL.md`](SKILL.md)，Schema 与冲突细则见 [`references/conflict-and-schema.md`](references/conflict-and-schema.md)。

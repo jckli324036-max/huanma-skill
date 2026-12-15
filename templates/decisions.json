@@ -1,24 +1,7 @@
 {
-  "schema_version": "1.0",
-  "project": "<project-name>",
-  "updated_at": "YYYY-MM-DD",
-  "source_of_truth_mapping": {
-    "reused_files": [],
-    "notes": "若项目已有既定需求/状态文档，在此登记映射关系，避免双账本冲突。"
-  },
-  "decisions": [
-    {
-      "id": "D001",
-      "scope": "global",
-      "task_id": null,
-      "topic": "example-topic",
-      "rule": "示例：填写已确认的长期规则或边界约束。",
-      "reason": "填写用户拍板时的简要背景或原因。",
-      "status": "active",
-      "overrides": null,
-      "expires_after": null,
-      "date": "YYYY-MM-DD"
-    }
-  ],
+  "schema_version": "1.1",
+  "project": null,
+  "updated_at": null,
+  "decisions": [],
   "conflicts": []
 }
