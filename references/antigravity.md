@@ -22,9 +22,9 @@ Antigravity 按以下优先级从高到低发现自定义技能：
 
 ---
 
-## 3. Hooks：开窗提醒 + 步数/日志体积防抖预警（可选）
+## 3. Hooks：开窗提醒 + 步数/日志体积防抖体检（可选）
 
-脚本 [`scripts/huanma-agy-hook.py`](../scripts/huanma-agy-hook.py) 仅使用 Python 3 标准库，显式使用 UTF-8 解码与 ASCII 转义 JSON 输出（免疫 Windows GBK/CP936 乱码），带跨进程文件锁 + 原子替换；输出严格匹配 Antigravity camelCase protojson，且绝不回传仓库文件中的自由文本。
+脚本 [`scripts/huanma-agy-hook.py`](../scripts/huanma-agy-hook.py) 仅使用 Python 3 标准库，显式 UTF-8 解码与 ASCII 转义 JSON 输出（免疫 Windows GBK/CP936 乱码），带跨进程文件锁（超时拒绝无锁写入）、目录联结/符号链接校验与原子替换；输出严格匹配 Antigravity camelCase protojson，且绝不回传仓库自由文本。
 
 将 [`templates/antigravity/hooks.json`](../templates/antigravity/hooks.json) 合并进工作区 `.agents/hooks.json` 或全局 `~/.gemini/config/hooks.json`（替换 `<HUANMA>` 为绝对路径）：
 
@@ -52,14 +52,14 @@ Antigravity 按以下优先级从高到低发现自定义技能：
 
 | 子命令 | 事件 | 作用 |
 |---|---|---|
-| `session-start` | `SessionStart` | 若项目 `.huanma/handoff.md` 头部存在唯一 `open` 状态，通过 `injectSteps` 输出固定提醒，不自动执行 |
-| `pre-invocation` | `PreInvocation` | 仅在每轮用户输入开始（`invocationNum == 0`）检查 `initialNumSteps` 与 `transcriptPath` 体积；超阈值时每会话仅注入一次**体检提醒**（状态顺畅可继续，不强迫换马） |
+| `session-start` | `SessionStart` | 若项目 `.huanma/handoff.md` 头部存在唯一合法 `open` 状态，通过 `injectSteps` 输出固定安全提醒，不自动执行 |
+| `pre-invocation` | `PreInvocation` | 仅在每轮用户输入开始（`invocationNum == 0`）检查 `initialNumSteps` 与 `transcriptPath` 体积；超阈值时仅在状态持久化成功后每会话注入一次**新增负载体检提醒**（状态顺畅可继续，不强迫换马） |
 
-- **状态目录与安全边界**：仅当 `artifactDirectoryPath` 规范化后为绝对路径且位于当前用户主目录或系统临时目录内时，才写入其 `scratch/` 子目录；相对路径或异常路径自动回退至用户专属临时目录。会话 ID 使用 SHA-256 截断摘要防碰撞。
+- **状态目录与安全边界**：校验最终实际写入目录（含追加的 `scratch/` 与用户临时回退目录），拒绝符号链接、Windows 目录联结（Junction）及解析后超出用户主目录/系统临时目录的路径；不满足安全边界时静默降级不写入。会话 ID 使用 SHA-256 截断摘要防碰撞。
 - **可调阈值**：
-  - `HUANMA_AGY_STEPS_WARN`：轨迹步数阈值，默认 `60`；
-  - `HUANMA_AGY_TRANSCRIPT_KB`：会话日志体积阈值（KiB），默认 `256`。
-- **客户端差异与降级**：`metadata.user_markdown` 的内联渲染效果取决于具体 Antigravity 客户端实现（不支持的界面仅展示或忽略该字段，模型始终读取 `systemMessage`）；脚本对常规解析异常做 fail-open 返回 `{}`（不保证覆盖解释器自身启动失败）。
+  - `HUANMA_AGY_STEPS_WARN`：轨迹步数体检阈值，默认 `60`；
+  - `HUANMA_AGY_TRANSCRIPT_KB`：会话日志体检阈值（KiB），默认 `256`。
+- **客户端差异与降级**：`metadata.user_markdown` 的内联渲染效果取决于具体 Antigravity 客户端实现（模型始终读取 `systemMessage`）；脚本对常规解析异常做 fail-open 返回 `{}`。
 - **插件打包**：如需多机或团队一键启停，可将 `SKILL.md` + `hooks.json` + `scripts/huanma-agy-hook.py` 打包为标准 Antigravity Plugin。
 
 ---

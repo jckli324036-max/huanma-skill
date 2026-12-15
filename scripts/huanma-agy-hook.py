@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Huanma (换马) lifecycle hooks for Antigravity (hooks.json) — v1.4.
+"""Huanma (换马) lifecycle hooks for Antigravity (hooks.json) — v1.4.1.
 
-Zero third-party dependencies (Python 3 stdlib only). Safe under Windows GBK/CP936
-pipes, concurrent invocations, untrusted relative paths, hardlinks, and corrupted state.
-Outputs strict protojson matching Antigravity's hook contract and NEVER echoes free text
-from repository files (prevents prompt injection).
+Zero third-party dependencies (Python 3 stdlib only). Hardened against:
+  - Windows GBK/CP936 pipes & Emoji (explicit UTF-8 stdin + ensure_ascii JSON stdout)
+  - Concurrency & lock timeout (raises on timeout instead of writing unlocked;
+    only warns when state persistence succeeds)
+  - Directory junctions / symlinks on artifactDirectoryPath, scratch/, and fallback temp dir
+  - Prompt injection & malformed status headers (strict header boundary + exact value match;
+    never echoes repository free text)
 
 Environment variables:
-  HUANMA_AGY_STEPS_WARN       Step-count threshold (default: 60)
-  HUANMA_AGY_TRANSCRIPT_KB    Transcript size threshold in KiB (default: 256)
+  HUANMA_AGY_STEPS_WARN       Step-count check-in threshold (default: 60)
+  HUANMA_AGY_TRANSCRIPT_KB    Transcript size check-in threshold in KiB (default: 256)
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 import time
@@ -30,8 +34,8 @@ if os.name == "nt":
 else:
     import fcntl
 
-STATUS_LINE_RE = re.compile(r"^\s*-\s*\*\*状态\*\*\s*[:：]\s*(.+?)\s*$")
-STATUS_OPEN_VAL_RE = re.compile(r"^`?open`?(?:\s|$)")
+STATUS_LINE_RE = re.compile(r"^\s*-\s*\*\*状态\*\*\s*[:：](.*)$")
+MAX_HEADER_LINES = 40
 
 
 def read_stdin_json() -> dict:
@@ -46,7 +50,6 @@ def read_stdin_json() -> dict:
 
 
 def emit(obj: dict) -> None:
-    # ensure_ascii=True avoids GBK/CP936 encoding errors on Windows pipes.
     sys.stdout.write(json.dumps(obj, ensure_ascii=True))
     sys.stdout.write("\n")
     sys.stdout.flush()
@@ -66,31 +69,89 @@ def parse_int_env(name: str, default: int) -> int:
         return default
 
 
-def fallback_state_dir() -> Path:
+def is_reparse_or_link(p: Path) -> bool:
+    """Detect POSIX symlinks AND Windows symlinks / NTFS directory junctions."""
     try:
-        user = getpass.getuser()
+        if p.is_symlink():
+            return True
+        if hasattr(os.path, "isjunction") and os.path.isjunction(str(p)):
+            return True
+        st = os.lstat(str(p))
+        if stat.S_ISLNK(st.st_mode):
+            return True
+        reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+        file_attrs = getattr(st, "st_file_attributes", 0)
+        if reparse_flag and (file_attrs & reparse_flag):
+            return True
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return False
+
+
+def is_within(path: Path, root: Path) -> bool:
+    return path == root or root in path.parents
+
+
+def verify_dir_safe(candidate: Path, trusted_roots: list[Path]) -> Path | None:
+    """Verify candidate itself is not a link/junction and resolves strictly inside trusted_roots."""
+    try:
+        if candidate.exists():
+            if is_reparse_or_link(candidate) or not candidate.is_dir():
+                return None
+        resolved = candidate.resolve()
+        if not any(is_within(resolved, r) for r in trusted_roots):
+            return None
+        return resolved
     except Exception:
-        user = "user"
-    user_tag = hashlib.sha256(user.encode("utf-8")).hexdigest()[:12]
-    d = Path(tempfile.gettempdir()) / f"huanma-agy-{user_tag}"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+        return None
 
 
-def resolve_trusted_state_dir(payload: dict) -> Path:
-    """Use artifactDirectoryPath/scratch only when absolute and under home/temp; else fallback."""
+def fallback_state_dir() -> Path | None:
+    try:
+        temp_root = Path(tempfile.gettempdir()).resolve()
+        if not temp_root.is_dir():
+            return None
+        try:
+            user = getpass.getuser()
+        except Exception:
+            user = "user"
+        user_tag = hashlib.sha256(user.encode("utf-8")).hexdigest()[:12]
+        d = temp_root / f"huanma-agy-{user_tag}"
+        if d.exists():
+            if is_reparse_or_link(d) or not d.is_dir():
+                return None
+        else:
+            d.mkdir(parents=False, exist_ok=True)
+        return verify_dir_safe(d, [temp_root])
+    except Exception:
+        return None
+
+
+def resolve_trusted_state_dir(payload: dict) -> Path | None:
+    """Use artifactDirectoryPath/scratch only when every final dir is non-link & inside home/temp."""
+    try:
+        trusted_roots = [Path.home().resolve(), Path(tempfile.gettempdir()).resolve()]
+    except Exception:
+        return None
+
     art = payload.get("artifactDirectoryPath")
     if isinstance(art, str) and art.strip():
-        raw = art.strip()
         try:
-            expanded = Path(os.path.expanduser(raw))
+            expanded = Path(os.path.expanduser(art.strip()))
             if expanded.is_absolute():
-                resolved = expanded.resolve()
-                trusted_roots = [Path.home().resolve(), Path(tempfile.gettempdir()).resolve()]
-                if any(resolved == r or r in resolved.parents for r in trusted_roots):
-                    d = resolved / "scratch"
-                    d.mkdir(parents=True, exist_ok=True)
-                    return d
+                art_safe = verify_dir_safe(expanded, trusted_roots)
+                if art_safe is not None and art_safe.is_dir():
+                    scratch = art_safe / "scratch"
+                    if scratch.exists():
+                        if is_reparse_or_link(scratch) or not scratch.is_dir():
+                            return fallback_state_dir()
+                    else:
+                        scratch.mkdir(parents=False, exist_ok=True)
+                    scratch_safe = verify_dir_safe(scratch, [art_safe])
+                    if scratch_safe is not None:
+                        return scratch_safe
         except Exception:
             pass
     return fallback_state_dir()
@@ -99,6 +160,8 @@ def resolve_trusted_state_dir(payload: dict) -> Path:
 @contextlib.contextmanager
 def session_lock(d: Path, cid: str) -> Iterator[None]:
     lock_path = d / f"huanma-agy-{cid}.lock"
+    if lock_path.exists() and is_reparse_or_link(lock_path):
+        raise OSError("refusing symlinked lock file")
     fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
     locked = False
     try:
@@ -116,6 +179,8 @@ def session_lock(d: Path, cid: str) -> Iterator[None]:
                 if time.monotonic() >= deadline:
                     break
                 time.sleep(0.01)
+        if not locked:
+            raise TimeoutError("session lock unavailable")
         yield
     finally:
         if locked:
@@ -150,7 +215,7 @@ def load_state_unlocked(path: Path) -> dict:
         return normalize_state({})
 
 
-def save_state_atomic(path: Path, data: dict) -> None:
+def save_state_atomic(path: Path, data: dict) -> bool:
     tmp_path = None
     try:
         fd, tmp_name = tempfile.mkstemp(prefix=".huanma-", suffix=".tmp", dir=str(path.parent))
@@ -161,12 +226,14 @@ def save_state_atomic(path: Path, data: dict) -> None:
             os.fsync(f.fileno())
         os.replace(str(tmp_path), str(path))
         tmp_path = None
+        return True
     except Exception:
         if tmp_path is not None:
             try:
                 tmp_path.unlink(missing_ok=True)
             except OSError:
                 pass
+        return False
 
 
 def resolve_project_dir(payload: dict) -> Path | None:
@@ -194,16 +261,23 @@ def has_single_open_handoff(project_dir: Path) -> bool:
     except Exception:
         return False
 
+    header_closed = False
     status_values: list[str] = []
-    for line in lines[:40]:
+    for idx, line in enumerate(lines):
         if line.lstrip().startswith("## "):
+            header_closed = True
             break
+        if idx >= MAX_HEADER_LINES:
+            return False
         m = STATUS_LINE_RE.match(line)
         if m:
             status_values.append(m.group(1).strip())
-    if len(status_values) != 1:
+    else:
+        header_closed = True
+
+    if not header_closed or len(status_values) != 1:
         return False
-    return bool(STATUS_OPEN_VAL_RE.match(status_values[0]))
+    return status_values[0] in ("open", "`open`")
 
 
 def handle_session_start(payload: dict) -> dict:
@@ -262,6 +336,8 @@ def handle_pre_invocation(payload: dict) -> dict:
         return {}
 
     d = resolve_trusted_state_dir(payload)
+    if d is None:
+        return {}
     sf = d / f"huanma-agy-{cid}.json"
     should_warn = False
 
@@ -269,8 +345,7 @@ def handle_pre_invocation(payload: dict) -> dict:
         st = load_state_unlocked(sf)
         if not st["warned"]:
             st["warned"] = True
-            should_warn = True
-            save_state_atomic(sf, st)
+            should_warn = save_state_atomic(sf, st)
 
     if not should_warn:
         return {}
@@ -281,8 +356,8 @@ def handle_pre_invocation(payload: dict) -> dict:
             {
                 "systemMessage": {
                     "systemMessage": (
-                        f"[huanma] 体检提醒：当前会话较长（{reason_text}）。"
-                        "若历史仍是正资产且产出稳定可继续策马；若已到阶段断点或开始偏航，请按 huanma 评估卸鞍或换马。"
+                        f"[huanma] 新增负载体检提醒（{reason_text}）："
+                        "请按 huanma 做一次快速体检；若历史仍是正资产且产出稳定可继续策马，否则按需卸鞍或换马。"
                     ),
                     "metadata": {
                         "user_markdown": (

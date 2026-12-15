@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐎 Huanma Skill (换马) `v1.4`
+# 🐎 Huanma Skill (换马) `v1.4.1`
 
 **Keep Going, Send a Scout, Compact, or Swap to a Fresh Chat? — 换马：一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话**
 
@@ -36,13 +36,13 @@ Say:
 Huanma does **not** force a new chat just because you hit 1 compaction or 60% context (some healthy chats work fine even after 3+ compactions!). It asks one real question: **Is the current chat history still helping your next step, or has it become zero-value / toxic / degraded?**
 - **🟢 Keep going (`策马`)** → History is still helping and output is sharp (even if already compacted before!).
 - **🔵 Send a subagent (`探马`)** → Chat is healthy, but heavy file/log reading is ahead—offload it so your main chat stays clean.
-- **🟡 Compact (`卸鞍`)** → Stuck mid-step with heavy context, but history isn't toxic or degraded—save a safe snapshot first, trim noise, and keep finishing the step.
-- **🔴 Start a fresh chat (`换马`)** → Triggered only for real reasons: **stage/task switched** (old history has zero value), **toxic history** (≥2 rejected dead-ends or major pivot polluting attention), or **real degradation** (forgetting rules, repeated corrections, or quality drop after compaction). Checks contradictions in plain language, saves state, and prints **one ready-to-copy message** for your new chat.
+- **🟡 Compact (`卸鞍`)** → Stuck mid-step with heavy context, but history passes the quick health check—saves a separate temporary `.huanma/checkpoint.md` (never touching an open `handoff.md`), trims noise, reads back the checkpoint, and finishes the step.
+- **🔴 Start a fresh chat (`换马`)** → Triggered when **stage/task switched**, **history is toxic** (rejected assumptions keep steering the agent wrong), **health check fails** (forgetting redlines, repeated corrections, or stuck after 3 fixes), or **heavy context at an already-closed step**. Prints a **3–5 line** starter message with a unique handoff ID (or full version if the new chat lacks `huanma`).
 
 ### 2️⃣ Picking up in the new chat (zero amnesia, starts immediately)
-1. Open a **new chat** (or run `/clear`).
-2. **Paste the message** the old chat gave you and hit Enter.
-3. The new AI automatically verifies your files, remembers your redlines and past dead-ends, and **starts Step 1 immediately**—no boring recaps, no re-asking background questions.
+- **Claude Code (with `/jiema`)**: Simply run `/clear`, then `/jiema`—no copy-pasting needed.
+- **All other tools**: **Copy the short starter message first**, then open a new chat (or run `/clear`) and paste it.
+- The new AI verifies the handoff ID, rules, files, and runs a quick read-only check—if everything is clean, it **starts Step 1 immediately**; if key files changed in the meantime, it stops and asks you in one plain sentence before touching anything.
 
 ### 3️⃣ Dropping into an existing project (already 10+ chats deep)
 Say:
@@ -119,7 +119,7 @@ Out of the box, `SKILL.md` works on **every** model with zero setup. If you also
 ### Repository Structure
 ```text
 huanma-skill/
-├── SKILL.md                          # Core natural-language SOP (v1.4, works everywhere)
+├── SKILL.md                          # Core natural-language SOP (v1.4.1, works everywhere)
 ├── README.md                         # English + Bilingual quick guide (this file)
 ├── README.zh-CN.md                   # Foolproof Chinese guide
 ├── LICENSE                           # MIT License
