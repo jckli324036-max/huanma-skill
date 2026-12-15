@@ -1,0 +1,19 @@
+{
+  "huanma": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python \"<HUANMA>/scripts/huanma-agy-hook.py\" session-start",
+        "timeout": 10
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python \"<HUANMA>/scripts/huanma-agy-hook.py\" pre-invocation",
+        "timeout": 10
+      }
+    ]
+  }
+}

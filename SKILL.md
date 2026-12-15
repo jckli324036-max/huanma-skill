@@ -4,9 +4,9 @@ description: >
   换马（Huanma）：上下文交接与换窗规程。触发词：换马、交接、开新对话、上下文太长、要不要压缩、中途接入换马。
 ---
 
-# Huanma（换马）执行规程 v1.2
+# Huanma（换马）执行规程 v1.3
 
-> 跨模型复用的干净窗口交接 SOP（策马 / 探马 / 卸鞍 / 换马）。细则按需查阅：[护栏、Schema 与冲突细则](references/conflict-and-schema.md)、[Claude Code 增强](references/claude-code.md)。
+> 跨模型复用的干净窗口交接 SOP（策马 / 探马 / 卸鞍 / 换马）。细则按需查阅：[护栏、Schema 与冲突细则](references/conflict-and-schema.md)；可选客户端增强：[Claude Code](references/claude-code.md)、[Codex CLI](references/codex.md)、[Antigravity](references/antigravity.md)。
 
 ## 一、护栏（先于一切读写）
 

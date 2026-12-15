@@ -1,16 +1,17 @@
-# 🐎 Huanma Skill（换马）`v1.2` — 换马不换信的跨模型 AI 上下文交接规程
+# 🐎 Huanma Skill（换马）`v1.3` — 换马不换信的跨模型 AI 上下文交接规程
 
 > **平路策马，脏活派探马，半路太重先卸鞍，到站或累了立刻换马。**
 > [English README](README.md)
 
 **Huanma（换马）** 是一套轻量、跨模型通用的 **Agent Skill（`SKILL.md`）**，适用于 **OpenAI Codex、Claude Code、Antigravity、Cursor** 等任意支持自定义 Skill 或规则文件的 AI 工具。`v1.1` 融合了 **Codex 工程边界评审**与 **Claude 提示词与原生机制评审**，并新增**存量项目中途接入（Mid-Flight Onboarding）**流程。
 
-`v1.2` 补上接手侧的验证闭环，SKILL.md 反而更短：
-- **便签生命周期**：便签带 `open / consumed` 状态和 Git 基线；已接手过或基线漂移时，新窗口只汇报差异、不执行旧步骤。
-- **开局验证**：新窗口先跑一条冒烟检查，不在坏状态上继续开发。
-- **坑与发现**：除了废案，还记录花代价才弄清的事实和顺手发现的遗留问题。
-- **上下文占用阈值**：占用 ≥60% 成为可观察的换马信号，取代“信噪比”这类模型无法自测的判断。
-- **Claude Code 增强**：hook 脚本负责占用提醒、拦截第二次自动压缩、开窗提示未接手的便签。
+`v1.3` 在保持 `SKILL.md` 极简内核不变的前提下，形成 **“1 个跨模型内核 + 3 个原生适配器”**：
+- **便签生命周期 & 开局冒烟**：便签带 `open / consumed` 状态、Git 基线与开局验证，不在坏状态或过期基线上继续开发。
+- **坑与发现**：除废案外，还记录花代价弄清的事实（`discovery`）和暂未处理的遗留问题（`leftover`）。
+- **三端可选原生增强**：
+  - **Claude Code**：[`claude-code.md`](references/claude-code.md)（`huanma-hook.sh` + `/jiema` + `tanma.md`）
+  - **OpenAI Codex CLI**：[`codex.md`](references/codex.md)（`huanma-codex-hook.py` + `hooks.json` + `tanma.toml`）
+  - **Antigravity**：[`antigravity.md`](references/antigravity.md)（`huanma-agy-hook.py` + `hooks.json` + 内置只读 `research`）
 
 ---
 
@@ -54,4 +55,4 @@
    > “用 `huanma` 判断一下现在该继续、压缩还是换新对话，检查决策冲突并准备交接。”
 3. **常驻轻模式（可选）**：按需将 [`templates/agents-snippet.md`](templates/agents-snippet.md) 中的 3 条片段贴进项目的 `AGENTS.md` 或 `CLAUDE.md`。
 
-完整规程见 [`SKILL.md`](SKILL.md)，护栏、Schema 与冲突细则见 [`references/conflict-and-schema.md`](references/conflict-and-schema.md)，Claude Code 的子 Agent、`/jiema` 命令与 hooks 见 [`references/claude-code.md`](references/claude-code.md)。
+完整规程见 [`SKILL.md`](SKILL.md)，护栏与 Schema 见 [`references/conflict-and-schema.md`](references/conflict-and-schema.md)，三端原生增强见 [`claude-code.md`](references/claude-code.md)、[`codex.md`](references/codex.md) 与 [`antigravity.md`](references/antigravity.md)。
