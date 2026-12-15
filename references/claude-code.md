@@ -21,14 +21,17 @@ macOS / Linux：`ln -s ~/.agents/skills/huanma "${CLAUDE_CONFIG_DIR:-$HOME/.clau
 ## 2. 探马分工
 
 - **大范围检索**：直接用内置的只读 `Explore` 子 Agent，委派时写明返回格式（结论 ≤300 字 + `文件:行号`）。
-- **换马前核验**：把 [`templates/claude-code/tanma.md`](../templates/claude-code/tanma.md) 复制到 `<CFG>/agents/tanma.md`。它只有 Read / Grep / Glob，不给 Bash：主窗口先跑 `git status --short` 和 `git diff --stat`，把输出连同脱敏草稿贴进委派提示。
+- **换马前核验**：把 [`templates/claude-code/tanma.md`](../templates/claude-code/tanma.md) 复制到 `<CFG>/agents/tanma.md`。它只有 Read / Grep / Glob，不给 Bash：主窗口先核实 `git status --short` 和 `git diff --stat`，把脱敏摘要连同草稿贴进委派提示。
 - **查漏记的决定**：当前会话记录在 `<CFG>/projects/<编码后的项目路径>/<session_id>.jsonl`，把路径交给 tanma，它只看用户亲手输入的消息。不另建用户输入日志：原文可能含敏感信息，会话记录也已经存在。
 
 ---
 
 ## 3. 接马命令 `/jiema`
 
-把 [`templates/claude-code/jiema.md`](../templates/claude-code/jiema.md) 复制到 `<CFG>/commands/jiema.md`，所有项目通用。新窗口里 `/clear` → `/jiema`：命令会注入 `git status --short` 和 `.huanma/handoff.md`，再按“开工方式”接手。“开工方式”与 [`templates/starter-prompt.md`](../templates/starter-prompt.md) 逐字一致，改一处同步另一处。
+把 [`templates/claude-code/jiema.md`](../templates/claude-code/jiema.md) 复制到 `<CFG>/commands/jiema.md`，所有项目通用。
+- 已设置 `disable-model-invocation: true`（仅允许用户显式调用 `/jiema`，防止模型在未授权时自动消费便签并开工）；
+- 已移除无条件 `!git status` 展开，兼容非 Git 目录；
+- “开工方式”与 [`templates/starter-prompt.md`](../templates/starter-prompt.md) 逐字一致，改一处同步另一处。
 
 ---
 
@@ -49,16 +52,16 @@ macOS / Linux：`ln -s ~/.agents/skills/huanma "${CLAUDE_CONFIG_DIR:-$HOME/.clau
 
 | 子命令 | 事件 | 作用 |
 |---|---|---|
-| `statusline` | 状态栏 | 显示 `ctx NN%`，并把占用率写入临时文件 |
-| `prompt` | `UserPromptSubmit` | 占用率达到阈值时，向上下文注入一次换马提醒 |
-| `precompact` | `PreCompact` | 按会话计数；本会话已压缩过时拦下**自动**压缩并说明原因，手动 `/compact` 不拦 |
-| `session-start` | `SessionStart` | 压缩后注入“已压缩 N 次”；`startup` / `clear` 时若项目里有 `open` 便签，只提示运行 `/jiema`，不自动执行 |
+| `statusline` | 状态栏 | 显示 `ctx NN%`，原子写入会话占用率 |
+| `prompt` | `UserPromptSubmit` | 占用率达到阈值时，用原子独占标记向上下文注入一次换马提醒 |
+| `precompact` | `PreCompact` | 仅检查已完成压缩标记（不提前计数）；已压缩过时拦下**自动**压缩（`exit 2`），手动 `/compact` 不拦 |
+| `session-start` | `SessionStart` | `compact` 时置位已完成压缩标记并注入提醒；`startup` / `clear` 时若便签头部有唯一 `open` 状态，输出固定安全提醒（不回传仓库自由文本），提示运行 `/jiema` |
 
 - **阈值**：环境变量 `HUANMA_CTX_WARN`，默认 60。窗口很大（如 1M）时建议调到 25–30，因为退化主要看绝对长度。
 - **已有状态栏**：不必替换。在原脚本里先 `input=$(cat)`，再加一行 `printf '%s' "$input" | bash "<HUANMA>/scripts/huanma-hook.sh" tap`，后面照常使用 `$input`。
 - **版本**：状态栏的 `context_window.used_percentage` 和 PreCompact 拦截都需要较新的 Claude Code（社区资料称拦截从 v2.1.105 起）。旧版本只会显示提示，压缩照常进行。
 - **风险**：拦截发生时上下文已接近上限，剩余空间可能不够写完便签。60% 提醒是主防线，拦截只是兜底；卡住时手动 `/compact` 一次。
-- 计数和占用率存在 `${TMPDIR:-/tmp}/huanma-<session_id>.*`，按会话隔离，可随时删除。
+- 临时状态按会话 ID 的 SHA-256 摘要存在 `${TMPDIR:-/tmp}/huanma-cc-<hash>.*`，可随时删除。
 
 ---
 

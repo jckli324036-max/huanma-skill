@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐎 Huanma Skill (换马) `v1.3`
+# 🐎 Huanma Skill (换马) `v1.3.1`
 
 **Fresh Context, Same Mission. — 换马不换信，跨模型通用的 AI 上下文交接规程**
 
@@ -23,7 +23,7 @@
 
 Long AI sessions suffer from **Context Rot**. Repeatedly running `/compact` is lossy compression on top of lossy compression—like photocopying a photocopy until hard constraints vanish.
 
-Inspired by Anthropic's *Effective Context Engineering*, Dex Horthy's *Frequent Intentional Compaction (RPI)*, and *Fresh Context Handoff*—and battle-tested by cross-model audits from both **OpenAI Codex** and **Claude Code**—**Huanma v1.3** packages the relay workflow into one lean core `SKILL.md` plus optional native adapters for **Claude Code**, **OpenAI Codex CLI**, and **Antigravity**.
+Inspired by Anthropic's *Effective Context Engineering*, Dex Horthy's *Frequent Intentional Compaction (RPI)*, and *Fresh Context Handoff*—and battle-tested by real-host audits from both **OpenAI Codex** and **Claude Code**—**Huanma v1.3.1** packages the relay workflow into one lean core `SKILL.md` plus hardened native adapters for **Claude Code**, **OpenAI Codex CLI**, and **Antigravity**.
 
 ---
 
@@ -74,21 +74,20 @@ Already 10 sessions deep into a repo? Calling `huanma` mid-project will **never 
 
 ---
 
-## 🗂️ External Memory & Key Safeguards (`v1.3`)
+## 🗂️ External Memory & Key Safeguards (`v1.3.1`)
 
 - **Zero-Placeholder Templates**: Initial `decisions.json` and `state.json` ship strictly with empty arrays `[]`—no dummy `D001`/`T001` IDs and no cross-session `session_meta` counters.
-- **Strict Sanitization & Authorization Guardrails**: Never copies raw stack traces, command outputs, secrets, tokens, or customer PII into `.huanma/` or starter prompts. Handoff notes are verification clues, never permission escalations.
-- **Conflict Gate (`Diff & Conflict`)**: `global` rules live in always-loaded `AGENTS.md`/`CLAUDE.md`; `task` rules bind `task_id`; single-use exceptions are never persisted. Conflicts store structured `old_ids + candidate + status` and pause only affected actions.
-- **Handoff Lifecycle**: Each `handoff.md` carries an `open` / `consumed` status and a Git baseline. A fresh session that finds the note already consumed, or new commits the note doesn't mention, reports the drift instead of replaying stale steps.
-- **High-Effectiveness Starter Prompt**: Output in chat only (never duplicated inside `handoff.md`), with pre-evaluated conflict blocks, inline redlines (with reasons), relevant pitfalls and discoveries (with evidence), a smoke check before Step 1, concrete Step 1 + completion criteria, and disk verification first.
+- **Strict Sanitization, Zero Repo-Text Injection & Authorization Guardrails**: Never copies raw stack traces, command outputs, secrets, tokens, or customer PII into `.huanma/` or starter prompts. Lifecycle hooks emit fixed notices only (never interpolating free text from repo files). Handoff notes are verification clues, never permission escalations.
+- **Unconditional Conflict Gate & Reliable Baseline**: Fresh sessions unconditionally re-check task status, applicable decisions, pending conflicts, exact `HEAD` equality (catching rollbacks/divergences), and key-file SHA-256 digests before running a read-only smoke check and claiming the handoff (`open` → `consumed`).
+- **Hardened Hook Scripts**: Cross-process file locking + atomic temp-file replacement, SHA-256 hashed session IDs, explicit UTF-8/ASCII JSON encoding (safe under Windows GBK/CP936 pipes), and idempotent boolean `has_compacted` tracking.
 
-### 🔌 Optional Client Adapters (`1 Core + 3 Thin Adapters`, new in `v1.3`)
+### 🔌 Optional Client Adapters (`1 Core + 3 Hardened Adapters`)
 
 | Client | Adapter Guide | Native Hook Script | Subagent / Command Templates |
 | :--- | :--- | :--- | :--- |
-| **Claude Code** | [`references/claude-code.md`](references/claude-code.md) | [`scripts/huanma-hook.sh`](scripts/huanma-hook.sh) *(pure bash, no jq)* | `templates/claude-code/tanma.md`, `/jiema` |
-| **OpenAI Codex CLI** | [`references/codex.md`](references/codex.md) | [`scripts/huanma-codex-hook.py`](scripts/huanma-codex-hook.py) *(Python 3 stdlib)* | `templates/codex/tanma.toml`, `hooks.json` |
-| **Antigravity** | [`references/antigravity.md`](references/antigravity.md) | [`scripts/huanma-agy-hook.py`](scripts/huanma-agy-hook.py) *(Python 3 stdlib, protojson)* | `templates/antigravity/hooks.json` + built-in `research` |
+| **Claude Code** | [`references/claude-code.md`](references/claude-code.md) | [`scripts/huanma-hook.sh`](scripts/huanma-hook.sh) *(pure bash, no jq)* | `templates/claude-code/tanma.md`, `/jiema` (`disable-model-invocation`) |
+| **OpenAI Codex CLI** | [`references/codex.md`](references/codex.md) | [`scripts/huanma-codex-hook.py`](scripts/huanma-codex-hook.py) *(Python 3 stdlib, `continue:false`)* | `templates/codex/tanma.toml`, `hooks.json` |
+| **Antigravity** | [`references/antigravity.md`](references/antigravity.md) | [`scripts/huanma-agy-hook.py`](scripts/huanma-agy-hook.py) *(Python 3 stdlib, strict protojson)* | `templates/antigravity/hooks.json` + built-in `research` |
 
 ---
 
@@ -114,7 +113,7 @@ git clone https://github.com/jckli324036-max/huanma-skill.git ~/.claude/skills/h
 
 ```text
 huanma-skill/
-├── SKILL.md                          # Core cross-model Agent Skill (v1.3)
+├── SKILL.md                          # Core cross-model Agent Skill (v1.3.1)
 ├── README.md                         # English + Bilingual overview
 ├── README.zh-CN.md                   # Simplified Chinese documentation
 ├── LICENSE                           # MIT License
@@ -137,8 +136,8 @@ huanma-skill/
     │   ├── jiema.md                  # /jiema command (copy to <CFG>/commands/)
     │   └── tanma.md                  # Read-only audit subagent (copy to <CFG>/agents/)
     ├── codex/
-    │   ├── hooks.json                # Codex CLI hooks config
-    │   └── tanma.toml                # Read-only Codex subagent (copy to ~/.codex/agents/)
+    │   ├── hooks.json                # Codex CLI hooks config (`python -X utf8`)
+    │   └── tanma.toml                # Behavioral read-only Codex subagent (`<CODEX_HOME>/agents/`)
     └── antigravity/
         └── hooks.json                # Antigravity hooks config (.agents/hooks.json)
 ```
@@ -148,5 +147,6 @@ huanma-skill/
 ## 🗺️ Roadmap
 - **v1.1**: Cross-model `SKILL.md` hardened by Codex + Claude audits, Mid-Flight Onboarding, responsibility mapping, strict sanitization.
 - **v1.2**: Handoff lifecycle (`open`/`consumed` + Git baseline), smoke check before Step 1, pitfalls & discoveries, Claude Code hook script.
-- **v1.3 (Current)**: **1 Core + 3 Thin Adapters** — added native **OpenAI Codex CLI** (`hooks.json` + `tanma.toml` + `PreCompact`/`PostCompact` Python hook) and **Antigravity** (`hooks.json` + `SessionStart`/`PreInvocation` protojson hook).
+- **v1.3**: **1 Core + 3 Thin Adapters** — added native **OpenAI Codex CLI** and **Antigravity** adapters.
+- **v1.3.1 (Current)**: Security & real-host hardening from Codex 0.178 audit — fixed Codex `PreCompact` (`continue:false`) & `PostCompact` protocols, removed misleading `tanma` sandbox claim, blocked repo-text prompt injection in all hooks, enforced unconditional conflict + exact `HEAD`/SHA-256 baseline + smoke-before-claim, added cross-process locks, atomic writes, UTF-8/ASCII pipe safety, and `leftover.status` archive protection.
 - **v2.0 (Planned)**: Dedicated visual context-dashboard plugins per client (**Antigravity**, **Claude Code**, **Codex**).

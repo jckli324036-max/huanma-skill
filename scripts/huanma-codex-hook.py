@@ -1,159 +1,247 @@
 #!/usr/bin/env python3
-"""Huanma (换马) lifecycle hooks for OpenAI Codex CLI (hooks.json).
+"""Huanma (换马) lifecycle hooks for OpenAI Codex CLI (hooks.json) — v1.3.1.
 
-Zero third-party dependencies (Python 3 stdlib only). Works on Windows, macOS,
-and Linux without bash/jq quirks.
+Zero third-party dependencies (Python 3 stdlib only). Safe under Windows GBK/CP936
+pipes, concurrent processes, hardlink/symlink targets, and corrupted state files.
 
-Subcommands:
-  session-start   Detect open .huanma/handoff.md on startup/clear/resume, or report
-                  compaction count after compact.
-  prompt          On UserPromptSubmit, warn once when turn count or transcript size
-                  exceeds threshold.
-  precompact      Track per-session compaction count; optionally block a 2nd auto
-                  compaction (exit 2 with stderr message).
-  postcompact     Confirm compaction completion without double-counting and inject
-                  a reminder to hand off at the next closed boundary.
+Protocol facts verified against Codex CLI 0.178+:
+  - SessionStart & UserPromptSubmit accept hookSpecificOutput.additionalContext.
+  - PreCompact does NOT honor exit 2; stopping auto-compaction uses {"continue": false, "stopReason": "..."}.
+  - PostCompact does NOT accept additionalContext; it updates local state silently.
+  - Hook outputs NEVER echo free text from repo files (prevents prompt injection).
 
 Environment variables:
   HUANMA_CODEX_TURNS_WARN         Turn-count warning threshold (default: 25)
   HUANMA_CODEX_TRANSCRIPT_KB      Transcript size threshold in KiB (default: 256)
-  HUANMA_CODEX_BLOCK_SECOND_AUTO  "1" (default) to exit 2 on 2nd auto compaction,
-                                  "0" to warn/count without blocking.
+  HUANMA_CODEX_BLOCK_SECOND_AUTO  Set to exactly "1" to stop a 2nd auto compaction
+                                  via continue:false (default: off / "0").
 """
 
 from __future__ import annotations
 
+import contextlib
+import getpass
+import hashlib
 import json
 import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
+from typing import Iterator
 
-STATUS_OPEN_RE = re.compile(r"^\s*-\s*\*\*状态\*\*\s*[:：]\s*`?open`?(?:\s|$)")
-WRITTEN_AT_RE = re.compile(r"^\s*-\s*\*\*写于\*\*\s*[:：]\s*(.+?)\s*$")
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
+STATUS_LINE_RE = re.compile(r"^\s*-\s*\*\*状态\*\*\s*[:：]\s*(.+?)\s*$")
+STATUS_OPEN_VAL_RE = re.compile(r"^`?open`?(?:\s|$)")
 
 
 def read_stdin_json() -> dict:
-    raw = sys.stdin.read()
-    if not raw.strip():
-        return {}
     try:
-        data = json.loads(raw)
+        raw = sys.stdin.buffer.read()
+        if not raw or not raw.strip():
+            return {}
+        data = json.loads(raw.decode("utf-8-sig"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except (UnicodeError, ValueError, OSError):
         return {}
 
 
-def emit_context(event_name: str, text: str) -> None:
-    payload = {
-        "hookSpecificOutput": {
-            "hookEventName": event_name,
-            "additionalContext": text,
-        }
-    }
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False))
+def emit_json(obj: dict) -> None:
+    # ensure_ascii=True guarantees safe UTF-8/ASCII JSON even on Windows GBK/CP936 pipes.
+    sys.stdout.write(json.dumps(obj, ensure_ascii=True))
+    sys.stdout.write("\n")
     sys.stdout.flush()
 
 
-def safe_session_id(payload: dict) -> str:
+def emit_context(event_name: str, text: str) -> None:
+    emit_json(
+        {
+            "hookSpecificOutput": {
+                "hookEventName": event_name,
+                "additionalContext": text,
+            }
+        }
+    )
+
+
+def hash_session_id(payload: dict) -> str:
     for key in ("session_id", "thread_id"):
         val = payload.get(key)
-        if isinstance(val, str):
-            cleaned = re.sub(r"[^A-Za-z0-9_-]", "", val)
-            if cleaned:
-                return cleaned
+        if isinstance(val, str) and val.strip():
+            return hashlib.sha256(val.encode("utf-8")).hexdigest()[:32]
     return ""
 
 
 def parse_int_env(name: str, default: int) -> int:
     try:
-        val = int(os.environ.get(name, str(default)))
+        val = int(os.environ.get(name, str(default)).strip())
         return val if val > 0 else default
     except Exception:
         return default
 
 
-def state_path(sid: str) -> Path:
-    return Path(tempfile.gettempdir()) / f"huanma-codex-{sid}.json"
-
-
-def load_state(sid: str) -> dict:
-    if not sid:
-        return {}
-    p = state_path(sid)
+def state_dir() -> Path:
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
+        user = getpass.getuser()
     except Exception:
-        return {}
+        user = "user"
+    user_tag = hashlib.sha256(user.encode("utf-8")).hexdigest()[:12]
+    d = Path(tempfile.gettempdir()) / f"huanma-codex-{user_tag}"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
-def save_state(sid: str, data: dict) -> None:
-    if not sid:
-        return
-    p = state_path(sid)
+@contextlib.contextmanager
+def session_lock(d: Path, sid: str) -> Iterator[None]:
+    lock_path = d / f"{sid}.lock"
+    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    locked = False
     try:
-        p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    except Exception:
-        pass
+        deadline = time.monotonic() + 5.0
+        while True:
+            try:
+                if os.name == "nt":
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locked = True
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.01)
+        yield
+    finally:
+        if locked:
+            try:
+                if os.name == "nt":
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                else:
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+            except OSError:
+                pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
 
 
-def inspect_open_handoff(cwd: str) -> tuple[bool, str]:
-    base = Path(cwd) if cwd else Path.cwd()
-    handoff = base / ".huanma" / "handoff.md"
-    if not handoff.is_file():
-        return False, ""
+def normalize_state(raw: object) -> dict:
+    if not isinstance(raw, dict):
+        raw = {}
+    turns = raw.get("turns", 0)
+    if not isinstance(turns, int) or isinstance(turns, bool) or turns < 0:
+        turns = 0
+    warned = raw.get("warned", False)
+    if not isinstance(warned, bool):
+        warned = False
+    has_compacted = raw.get("has_compacted", False)
+    if not isinstance(has_compacted, bool):
+        has_compacted = False
+    return {
+        "turns": turns,
+        "warned": warned,
+        "has_compacted": has_compacted,
+    }
+
+
+def load_state_unlocked(path: Path) -> dict:
     try:
-        lines = handoff.read_text(encoding="utf-8", errors="replace").splitlines()[:40]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return normalize_state(data)
     except Exception:
-        return False, ""
+        return normalize_state({})
 
-    is_open = False
-    written_at = ""
-    for line in lines:
-        if not is_open and STATUS_OPEN_RE.match(line):
-            is_open = True
-        if not written_at:
-            m = WRITTEN_AT_RE.match(line)
-            if m:
-                written_at = m.group(1).strip().strip("`")
-    return is_open, written_at
+
+def save_state_atomic(path: Path, data: dict) -> None:
+    tmp_path = None
+    try:
+        fd, tmp_name = tempfile.mkstemp(prefix=".huanma-", suffix=".tmp", dir=str(path.parent))
+        tmp_path = Path(tmp_name)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(normalize_state(data), f, ensure_ascii=True)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(str(tmp_path), str(path))
+        tmp_path = None
+    except Exception:
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def has_single_open_handoff(cwd: str) -> bool:
+    """Return True iff .huanma/handoff.md header has exactly ONE status line and it is 'open'."""
+    try:
+        base = Path(cwd) if cwd else Path.cwd()
+        handoff = base / ".huanma" / "handoff.md"
+        if not handoff.is_file():
+            return False
+        lines = handoff.read_text(encoding="utf-8", errors="replace").splitlines()
+    except Exception:
+        return False
+
+    status_values: list[str] = []
+    for line in lines[:40]:
+        # Only inspect header metadata before the first level-2 section.
+        if line.lstrip().startswith("## "):
+            break
+        m = STATUS_LINE_RE.match(line)
+        if m:
+            status_values.append(m.group(1).strip())
+    if len(status_values) != 1:
+        return False
+    return bool(STATUS_OPEN_VAL_RE.match(status_values[0]))
 
 
 def handle_session_start(payload: dict) -> int:
-    sid = safe_session_id(payload)
+    sid = hash_session_id(payload)
     source = str(payload.get("source") or "").strip().lower()
+
     if source == "compact":
-        st = load_state(sid)
-        n = int(st.get("compact_count") or 1)
+        if sid:
+            d = state_dir()
+            p = d / f"{sid}.json"
+            with session_lock(d, sid):
+                st = load_state_unlocked(p)
+                st["has_compacted"] = True
+                save_state_atomic(p, st)
         emit_context(
             "SessionStart",
-            f"[huanma] 本会话已压缩 {n} 次：按 huanma 规则不再二次压缩，在下一个闭合点换马。",
+            "[huanma] 本会话已完成过上下文压缩：按 huanma 规则不再二次压缩，请在下一个闭合点执行换马。",
         )
         return 0
 
+    # Do not inject open-handoff notice on forked sessions (they already carry parent context).
     if source in ("", "startup", "clear", "resume"):
         cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else ""
-        is_open, written_at = inspect_open_handoff(cwd)
-        if is_open:
-            when = written_at or "未知"
+        if has_single_open_handoff(cwd):
             emit_context(
                 "SessionStart",
-                f"[huanma] 项目中存在未接手的交接便签（.huanma/handoff.md，写于 {when}）。"
-                "不要自动执行便签步骤；若用户要求接手，再按 huanma 核对基线并接手。",
+                "[huanma] 检测到未接手的交接便签（.huanma/handoff.md）。"
+                "不要自动执行便签步骤；仅在用户明确要求接手后读取并核验。",
             )
     return 0
 
 
 def handle_prompt(payload: dict) -> int:
-    sid = safe_session_id(payload)
-    if not sid:
+    # Skip V1 subagent events that reuse the parent session_id.
+    agent_id = payload.get("agent_id")
+    if isinstance(agent_id, str) and agent_id.strip():
         return 0
 
-    st = load_state(sid)
-    turns = int(st.get("turns") or 0) + 1
-    st["turns"] = turns
+    sid = hash_session_id(payload)
+    if not sid:
+        return 0
 
     turns_warn = parse_int_env("HUANMA_CODEX_TURNS_WARN", 25)
     kb_warn = parse_int_env("HUANMA_CODEX_TRANSCRIPT_KB", 256)
@@ -166,80 +254,91 @@ def handle_prompt(payload: dict) -> int:
         except Exception:
             transcript_kb = 0
 
+    d = state_dir()
+    p = d / f"{sid}.json"
+    should_warn = False
     reasons: list[str] = []
-    if turns >= turns_warn:
-        reasons.append(f"本会话已进行 {turns} 轮（阈值 {turns_warn} 轮）")
-    if transcript_kb >= kb_warn:
-        reasons.append(f"会话日志已达 {transcript_kb} KB（阈值 {kb_warn} KB）")
 
-    if reasons and not st.get("warned"):
-        st["warned"] = True
-        save_state(sid, st)
+    with session_lock(d, sid):
+        st = load_state_unlocked(p)
+        st["turns"] += 1
+        turns = st["turns"]
+
+        if turns >= turns_warn:
+            reasons.append(f"本会话已进行 {turns} 轮（阈值 {turns_warn} 轮）")
+        if transcript_kb >= kb_warn:
+            reasons.append(f"会话日志已达 {transcript_kb} KB（阈值 {kb_warn} KB）")
+
+        if reasons and not st["warned"]:
+            st["warned"] = True
+            should_warn = True
+        save_state_atomic(p, st)
+
+    if should_warn:
         emit_context(
             "UserPromptSubmit",
             f"[huanma] 上下文负载偏高（{'，'.join(reasons)}）：到下一个闭合点请按 huanma 换马。",
         )
-    else:
-        save_state(sid, st)
     return 0
 
 
 def handle_precompact(payload: dict) -> int:
-    sid = safe_session_id(payload)
+    sid = hash_session_id(payload)
     if not sid:
         return 0
 
-    st = load_state(sid)
-    count = int(st.get("compact_count") or 0)
     trigger = str(payload.get("trigger") or "").strip().lower()
-    block_second = os.environ.get("HUANMA_CODEX_BLOCK_SECOND_AUTO", "1") != "0"
+    # Explicit opt-in only ("1"); defaults to off so exhausted contexts aren't unexpectedly trapped.
+    block_second = os.environ.get("HUANMA_CODEX_BLOCK_SECOND_AUTO", "0").strip() == "1"
 
-    if trigger == "auto" and count >= 1 and block_second:
-        sys.stderr.write(
-            f"[huanma] 本会话已压缩过 {count} 次，建议停止自动压缩并按 huanma 换马"
-            "（先写脱敏快照，再生成新对话开场词）。确需压缩请手动执行或设 HUANMA_CODEX_BLOCK_SECOND_AUTO=0。\n"
+    d = state_dir()
+    p = d / f"{sid}.json"
+    with session_lock(d, sid):
+        st = load_state_unlocked(p)
+        already = st["has_compacted"]
+
+    if trigger == "auto" and already and block_second:
+        emit_json(
+            {
+                "continue": False,
+                "stopReason": (
+                    "[huanma] 本会话已压缩过，已中止本次自动压缩：请先按 huanma 换马"
+                    "（写脱敏快照并生成开场词）。确需压缩请手动执行或取消 HUANMA_CODEX_BLOCK_SECOND_AUTO=1。"
+                ),
+            }
         )
-        sys.stderr.flush()
-        return 2
-
-    st["compact_count"] = count + 1
-    st["pending_precompact"] = True
-    save_state(sid, st)
     return 0
 
 
 def handle_postcompact(payload: dict) -> int:
-    sid = safe_session_id(payload)
+    # PostCompact does NOT accept additionalContext; only persist compacted state silently.
+    sid = hash_session_id(payload)
     if not sid:
         return 0
 
-    st = load_state(sid)
-    count = int(st.get("compact_count") or 0)
-    if st.get("pending_precompact"):
-        st["pending_precompact"] = False
-    else:
-        count = max(count + 1, 1)
-        st["compact_count"] = count
-    save_state(sid, st)
-
-    emit_context(
-        "PostCompact",
-        f"[huanma] 本会话已完成第 {count} 次压缩：按 huanma 规则不再二次压缩，在下一个闭合点换马。",
-    )
+    d = state_dir()
+    p = d / f"{sid}.json"
+    with session_lock(d, sid):
+        st = load_state_unlocked(p)
+        st["has_compacted"] = True
+        save_state_atomic(p, st)
     return 0
 
 
 def main() -> int:
-    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    payload = read_stdin_json()
-    if cmd == "session-start":
-        return handle_session_start(payload)
-    if cmd == "prompt":
-        return handle_prompt(payload)
-    if cmd == "precompact":
-        return handle_precompact(payload)
-    if cmd == "postcompact":
-        return handle_postcompact(payload)
+    try:
+        cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+        payload = read_stdin_json()
+        if cmd == "session-start":
+            return handle_session_start(payload)
+        if cmd == "prompt":
+            return handle_prompt(payload)
+        if cmd == "precompact":
+            return handle_precompact(payload)
+        if cmd == "postcompact":
+            return handle_postcompact(payload)
+    except Exception:
+        return 0
     return 0
 
 

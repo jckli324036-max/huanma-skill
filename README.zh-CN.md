@@ -1,13 +1,13 @@
-# 🐎 Huanma Skill（换马）`v1.3` — 换马不换信的跨模型 AI 上下文交接规程
+# 🐎 Huanma Skill（换马）`v1.3.1` — 换马不换信的跨模型 AI 上下文交接规程
 
 > **平路策马，脏活派探马，半路太重先卸鞍，到站或累了立刻换马。**
 > [English README](README.md)
 
 **Huanma（换马）** 是一套轻量、跨模型通用的 **Agent Skill（`SKILL.md`）**，适用于 **OpenAI Codex、Claude Code、Antigravity、Cursor** 等任意支持自定义 Skill 或规则文件的 AI 工具。`v1.1` 融合了 **Codex 工程边界评审**与 **Claude 提示词与原生机制评审**，并新增**存量项目中途接入（Mid-Flight Onboarding）**流程。
 
-`v1.3` 在保持 `SKILL.md` 极简内核不变的前提下，形成 **“1 个跨模型内核 + 3 个原生适配器”**：
-- **便签生命周期 & 开局冒烟**：便签带 `open / consumed` 状态、Git 基线与开局验证，不在坏状态或过期基线上继续开发。
-- **坑与发现**：除废案外，还记录花代价弄清的事实（`discovery`）和暂未处理的遗留问题（`leftover`）。
+`v1.3.1` 经真实 Codex 宿主（`0.178`）与并发压测加固，保持 `SKILL.md` 极简内核不变，形成 **“1 个跨模型内核 + 3 个安全加固适配器”**：
+- **无条件核验与精确防漂移**：新窗口无条件重查任务/决策/冲突、校验精确 `HEAD`（含回退/分叉）与第一步依赖文件 SHA-256 摘要，先过只读冒烟检查再认领 `consumed`。
+- **零仓库文本注入与跨进程并发安全**：三端 Hook 仅输出固定安全提醒（绝不回传仓库自由文本），显式 UTF-8/ASCII 编码兼容 Windows GBK 管道，带文件锁、原子替换、SHA-256 会话 ID 与布尔态 `has_compacted`。
 - **三端可选原生增强**：
   - **Claude Code**：[`claude-code.md`](references/claude-code.md)（`huanma-hook.sh` + `/jiema` + `tanma.md`）
   - **OpenAI Codex CLI**：[`codex.md`](references/codex.md)（`huanma-codex-hook.py` + `hooks.json` + `tanma.toml`）
@@ -23,7 +23,7 @@
 
 ---
 
-## 🏇 驿站四招（从上往下，命中即停）
+## 🏇 驿站四招（招式速查表，执行优先级见 `SKILL.md` §二）
 
 | 招式 | 工程本质 | 适用场景 |
 |---|---|---|

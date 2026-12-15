@@ -6,24 +6,25 @@
 
 ---
 
-## 1. 技能自动发现
+## 1. 技能自动发现与优先级
 
-Antigravity 自动扫描以下位置（按优先级从高到低）：
-- 项目级：`<repo>/.agents/skills/huanma/SKILL.md`
-- 全局级：`~/.agents/skills/huanma/SKILL.md` 或 `~/.gemini/config/skills/huanma/SKILL.md`
+Antigravity 按以下优先级从高到低发现自定义技能：
+1. 工作区项目级：`<repo>/.agents/skills/huanma/SKILL.md`
+2. 全局配置目录：`~/.gemini/config/skills/huanma/SKILL.md`
+3. 通用全局目录：`~/.agents/skills/huanma/SKILL.md`（位于全局配置目录之后；若同时存在则以前者为准）
 
 ---
 
 ## 2. 探马分工
 
-- **大范围检索 / 多文件排查**：直接委派 Antigravity 内置只读 **`research`** 子 Agent（运行在只读沙箱中，天然无法改业务代码或写账本），委派提示中注明返回格式：`结论 ≤300 字 + 相对路径:行号 + 未核验项`。
-- **换马前核验**：主对话先提炼脱敏增量草稿并运行 `git status --short` / `git diff --stat`，再把草稿与输出交给只读 `research` 子 Agent 对照磁盘与账本核验。如需补查本会话遗漏的用户决定，可把当前会话的 `transcript.jsonl` 路径传给探马只读核对（注意脱敏，不原样带回敏感内容）。
+- **大范围检索 / 多文件排查**：委派 Antigravity 内置只读 **`research`** 子 Agent（运行在只读沙箱中），注明返回格式：`结论 ≤300 字 + 相对路径:行号 + 未核验项`。
+- **换马前核验**：主对话先提炼脱敏增量草稿并核实 `git status --short` / `git diff --stat`，再把草稿与摘要交给只读 `research` 子 Agent 对照磁盘与账本核验。如需补查本会话遗漏的用户决定，可传当前会话 `transcript.jsonl` 路径只读核对（注意脱敏，不带回敏感原文）。
 
 ---
 
 ## 3. Hooks：开窗提醒 + 步数/日志体积防抖预警（可选）
 
-脚本 [`scripts/huanma-agy-hook.py`](../scripts/huanma-agy-hook.py) 仅使用 Python 3 标准库，兼容 Windows（`cmd /c`）与 macOS / Linux（`sh -c`），严格按 Antigravity `hooks.json` 规范输出 camelCase protojson。
+脚本 [`scripts/huanma-agy-hook.py`](../scripts/huanma-agy-hook.py) 仅使用 Python 3 标准库，显式使用 UTF-8 解码与 ASCII 转义 JSON 输出（免疫 Windows GBK/CP936 乱码），带跨进程文件锁 + 原子替换；输出严格匹配 Antigravity camelCase protojson，且绝不回传仓库文件中的自由文本。
 
 将 [`templates/antigravity/hooks.json`](../templates/antigravity/hooks.json) 合并进工作区 `.agents/hooks.json` 或全局 `~/.gemini/config/hooks.json`（替换 `<HUANMA>` 为绝对路径）：
 
@@ -34,14 +35,14 @@ Antigravity 自动扫描以下位置（按优先级从高到低）：
     "SessionStart": [
       {
         "type": "command",
-        "command": "python \"<HUANMA>/scripts/huanma-agy-hook.py\" session-start",
+        "command": "python -X utf8 \"<HUANMA>/scripts/huanma-agy-hook.py\" session-start",
         "timeout": 10
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "python \"<HUANMA>/scripts/huanma-agy-hook.py\" pre-invocation",
+        "command": "python -X utf8 \"<HUANMA>/scripts/huanma-agy-hook.py\" pre-invocation",
         "timeout": 10
       }
     ]
@@ -51,18 +52,19 @@ Antigravity 自动扫描以下位置（按优先级从高到低）：
 
 | 子命令 | 事件 | 作用 |
 |---|---|---|
-| `session-start` | `SessionStart` | 若项目 `.huanma/handoff.md` 状态为 `open`，通过 `injectSteps` + `user_markdown` 在界面提示有未接手便签，不自动执行 |
-| `pre-invocation` | `PreInvocation` | 仅在每轮用户输入开始（`invocationNum == 0`）检查 `initialNumSteps` 与 `transcriptPath` 体积；超阈值时每会话仅注入一次换马提醒（状态记录在 `artifactDirectoryPath/scratch/huanma-agy-<conversationId>.json` 防抖） |
+| `session-start` | `SessionStart` | 若项目 `.huanma/handoff.md` 头部存在唯一 `open` 状态，通过 `injectSteps` 输出固定提醒，不自动执行 |
+| `pre-invocation` | `PreInvocation` | 仅在每轮用户输入开始（`invocationNum == 0`）检查 `initialNumSteps` 与 `transcriptPath` 体积；超阈值时每会话仅注入一次换马提醒 |
 
+- **状态目录与安全边界**：仅当 `artifactDirectoryPath` 规范化后为绝对路径且位于当前用户主目录或系统临时目录内时，才写入其 `scratch/` 子目录；相对路径或异常路径自动回退至用户专属临时目录。会话 ID 使用 SHA-256 截断摘要防碰撞。
 - **可调阈值**：
   - `HUANMA_AGY_STEPS_WARN`：轨迹步数阈值，默认 `60`；
   - `HUANMA_AGY_TRANSCRIPT_KB`：会话日志体积阈值（KiB），默认 `256`。
-- **安全降级**：任何解析异常或缺失字段都静默输出 `{}` 并返回退出码 `0`，绝不阻塞主对话。
-- **插件打包**：如需在多台机器或团队内一键启停，可将 `SKILL.md` + `hooks.json` + `scripts/huanma-agy-hook.py` 打包为标准 Antigravity Plugin（参见内置 `plugin` / `agy-customizations` 指南）。
+- **客户端差异与降级**：`metadata.user_markdown` 的内联渲染效果取决于具体 Antigravity 客户端实现（不支持的界面仅展示或忽略该字段，模型始终读取 `systemMessage`）；脚本对常规解析异常做 fail-open 返回 `{}`（不保证覆盖解释器自身启动失败）。
+- **插件打包**：如需多机或团队一键启停，可将 `SKILL.md` + `hooks.json` + `scripts/huanma-agy-hook.py` 打包为标准 Antigravity Plugin。
 
 ---
 
 ## 4. 长期规则放哪（单真源）
 
-- 团队/项目共享的长期规则放项目 `AGENTS.md` 或 `GEMINI.md`（只读挂载进上下文）；
+- 团队/项目共享长期规则放项目 `AGENTS.md` 或 `GEMINI.md`（只读；新增规则未获写权限时输出待应用补丁并标“未持久化”）；
 - 任务级规则放 `.huanma/decisions.json`；同一条规则只存一处。
