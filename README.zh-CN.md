@@ -1,4 +1,4 @@
-# 🐎 Huanma（换马）`v1.4.1` — 一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话
+# 🐎 Huanma（换马）`v1.4.2` — 一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话
 
 > **平路策马，脏活派探马，半路太重先卸鞍，到站或累了立刻换马。**
 > [English README](README.md)
@@ -70,19 +70,25 @@ AI 会先只读看一眼你的项目文档和 Git 记录（**不会覆盖你原�
 
 ---
 
-## ⚡ 30 秒安装
+## ⚡ 30 秒安装（macOS / Linux / Windows 全兼容）
 
-打开终端运行对应一行命令即可：
-
+### macOS / Linux（一键自动配好）
 ```bash
-# Antigravity / OpenAI Codex / 通用 .agents
 git clone https://github.com/jckli324036-max/huanma-skill.git ~/.agents/skills/huanma
+bash ~/.agents/skills/huanma/scripts/install-macos.sh --with-templates --print-hooks
+```
+*(自动给脚本加执行权限、检测 `python3`、为 Antigravity / Codex / Claude Code 建好软链接，并打印已填好本机真实路径的 Hooks 片段；加 `--dry-run` 可先预览不写盘。)*
+
+### Windows
+```powershell
+# Antigravity / OpenAI Codex / 通用 .agents
+git clone https://github.com/jckli324036-max/huanma-skill.git "$HOME\.agents\skills\huanma"
 
 # Claude Code
-git clone https://github.com/jckli324036-max/huanma-skill.git ~/.claude/skills/huanma
+git clone https://github.com/jckli324036-max/huanma-skill.git "$HOME\.claude\skills\huanma"
 ```
 
-*(想让 AI 平时主动提醒你换马？可以把 [`templates/agents-snippet.md`](templates/agents-snippet.md) 里的 3 句话复制到项目根目录的 `AGENTS.md` 或 `CLAUDE.md`。)*
+*(想让 AI 平时主动提醒你体检？可以把 [`templates/agents-snippet.md`](templates/agents-snippet.md) 里的 3 句话复制到项目根目录的 `AGENTS.md` 或 `CLAUDE.md`。)*
 
 ---
 

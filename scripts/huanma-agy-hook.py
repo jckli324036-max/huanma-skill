@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Huanma (换马) lifecycle hooks for Antigravity (hooks.json) — v1.4.1.
+"""Huanma (换马) lifecycle hooks for Antigravity (hooks.json) — v1.4.2.
 
 Zero third-party dependencies (Python 3 stdlib only). Hardened against:
   - Windows GBK/CP936 pipes & Emoji (explicit UTF-8 stdin + ensure_ascii JSON stdout)
@@ -123,7 +123,7 @@ def fallback_state_dir() -> Path | None:
             if is_reparse_or_link(d) or not d.is_dir():
                 return None
         else:
-            d.mkdir(parents=False, exist_ok=True)
+            d.mkdir(mode=0o700, parents=False, exist_ok=True)
         return verify_dir_safe(d, [temp_root])
     except Exception:
         return None
@@ -148,7 +148,7 @@ def resolve_trusted_state_dir(payload: dict) -> Path | None:
                         if is_reparse_or_link(scratch) or not scratch.is_dir():
                             return fallback_state_dir()
                     else:
-                        scratch.mkdir(parents=False, exist_ok=True)
+                        scratch.mkdir(mode=0o700, parents=False, exist_ok=True)
                     scratch_safe = verify_dir_safe(scratch, [art_safe])
                     if scratch_safe is not None:
                         return scratch_safe
@@ -162,7 +162,8 @@ def session_lock(d: Path, cid: str) -> Iterator[None]:
     lock_path = d / f"huanma-agy-{cid}.lock"
     if lock_path.exists() and is_reparse_or_link(lock_path):
         raise OSError("refusing symlinked lock file")
-    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    open_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(str(lock_path), open_flags, 0o600)
     locked = False
     try:
         deadline = time.monotonic() + 5.0

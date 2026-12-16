@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# huanma 的 Claude Code hooks（v1.4.1，可选，其他客户端用不到）。纯 bash，不依赖 jq。
+# huanma 的 Claude Code hooks（v1.4.2，可选，兼容 macOS Bash 3.2 / BSD 工具与 Git Bash）。纯 bash，不依赖 jq。
 # 配置方法见 references/claude-code.md §4。
 # 子命令：statusline | tap | prompt | precompact | session-start
 # 环境变量：
@@ -80,8 +80,10 @@ hash_id() {
 
 raw_sid=$(field session_id)
 sid=$(hash_id "$raw_sid" 2>/dev/null || true)
+tmp_base=${TMPDIR:-/tmp}
+tmp_base=${tmp_base%/}
 state=""
-[ -n "$sid" ] && state="${TMPDIR:-/tmp}/huanma-cc-$sid"
+[ -n "$sid" ] && state="$tmp_base/huanma-cc-$sid"
 warn=${HUANMA_CTX_WARN:-60}
 case $warn in ''|*[!0-9]*) warn=60 ;; esac
 

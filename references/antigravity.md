@@ -2,7 +2,7 @@
 
 只面向 **Antigravity（IDE / CLI / 2.0）**，利用原生 `hooks.json` 与内置只读 `research` 子 Agent 降低换马摩擦。其他客户端不必读本文件。
 
-下文 `<HUANMA>` 指本技能目录的绝对路径（Windows 建议正斜杠，如 `C:/Users/you/.agents/skills/huanma`）。
+下文 `<HUANMA>` 指本技能目录的绝对路径（macOS / Linux 如 `/Users/you/.agents/skills/huanma`，Windows 建议正斜杠如 `C:/Users/you/.agents/skills/huanma`）。
 
 ---
 
@@ -26,7 +26,9 @@ Antigravity 按以下优先级从高到低发现自定义技能：
 
 脚本 [`scripts/huanma-agy-hook.py`](../scripts/huanma-agy-hook.py) 仅使用 Python 3 标准库，显式 UTF-8 解码与 ASCII 转义 JSON 输出（免疫 Windows GBK/CP936 乱码），带跨进程文件锁（超时拒绝无锁写入）、目录联结/符号链接校验与原子替换；输出严格匹配 Antigravity camelCase protojson，且绝不回传仓库自由文本。
 
-将 [`templates/antigravity/hooks.json`](../templates/antigravity/hooks.json) 合并进工作区 `.agents/hooks.json` 或全局 `~/.gemini/config/hooks.json`（替换 `<HUANMA>` 为绝对路径）：
+将对应平台的模板合并进工作区 `.agents/hooks.json` 或全局 `~/.gemini/config/hooks.json`（替换 `<HUANMA>` 为绝对路径）：
+- **macOS / Linux**：使用 [`templates/antigravity/hooks.macos.json`](../templates/antigravity/hooks.macos.json)（调用 `python3 -X utf8`；或运行 `bash scripts/install-macos.sh --client antigravity --print-hooks` 生成填好真实路径的片段）；
+- **Windows**：使用 [`templates/antigravity/hooks.json`](../templates/antigravity/hooks.json)（调用 `python -X utf8`）。
 
 ```json
 {
@@ -35,20 +37,21 @@ Antigravity 按以下优先级从高到低发现自定义技能：
     "SessionStart": [
       {
         "type": "command",
-        "command": "python -X utf8 \"<HUANMA>/scripts/huanma-agy-hook.py\" session-start",
+        "command": "python3 -X utf8 \"<HUANMA>/scripts/huanma-agy-hook.py\" session-start",
         "timeout": 10
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "python -X utf8 \"<HUANMA>/scripts/huanma-agy-hook.py\" pre-invocation",
+        "command": "python3 -X utf8 \"<HUANMA>/scripts/huanma-agy-hook.py\" pre-invocation",
         "timeout": 10
       }
     ]
   }
 }
 ```
+*(Windows 用户将上面的 `python3` 改为 `python`。)*
 
 | 子命令 | 事件 | 作用 |
 |---|---|---|

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Huanma (换马) lifecycle hooks for OpenAI Codex CLI (hooks.json) — v1.4.1.
+"""Huanma (换马) lifecycle hooks for OpenAI Codex CLI (hooks.json) — v1.4.2.
 
 Zero third-party dependencies (Python 3 stdlib only). Hardened against:
   - Windows GBK/CP936 pipes & Emoji (explicit UTF-8 stdin + ensure_ascii JSON stdout)
@@ -132,7 +132,7 @@ def safe_state_dir() -> Path | None:
             if is_reparse_or_link(target) or not target.is_dir():
                 return None
         else:
-            target.mkdir(parents=False, exist_ok=True)
+            target.mkdir(mode=0o700, parents=False, exist_ok=True)
         if is_reparse_or_link(target):
             return None
         resolved = target.resolve()
@@ -148,7 +148,8 @@ def session_lock(d: Path, sid: str) -> Iterator[None]:
     lock_path = d / f"{sid}.lock"
     if lock_path.exists() and is_reparse_or_link(lock_path):
         raise OSError("refusing symlinked lock file")
-    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    open_flags = os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(str(lock_path), open_flags, 0o600)
     locked = False
     try:
         deadline = time.monotonic() + 5.0

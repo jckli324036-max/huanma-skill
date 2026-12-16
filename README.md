@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐎 Huanma Skill (换马) `v1.4.1`
+# 🐎 Huanma Skill (换马) `v1.4.2`
 
 **Keep Going, Send a Scout, Compact, or Swap to a Fresh Chat? — 换马：一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话**
 
@@ -89,19 +89,25 @@ You don't have to manage any of this—the AI handles it automatically:
 
 ---
 
-## ⚡ Install in 30 Seconds
+## ⚡ Install in 30 Seconds (macOS / Linux / Windows)
 
-Pick your tool and run one command:
-
+### macOS & Linux (One-Command Auto Setup)
 ```bash
-# Antigravity / OpenAI Codex / Universal .agents
 git clone https://github.com/jckli324036-max/huanma-skill.git ~/.agents/skills/huanma
+bash ~/.agents/skills/huanma/scripts/install-macos.sh --with-templates --print-hooks
+```
+*(Sets executable bits, checks `python3`, links into `~/.agents/skills`, `~/.gemini/config/skills`, and `~/.claude/skills`, optionally installs `/jiema` & `tanma` without overwriting existing files, and prints ready-to-paste `python3` hook snippets. Add `--dry-run` to preview first.)*
 
-# Claude Code
-git clone https://github.com/jckli324036-max/huanma-skill.git ~/.claude/skills/huanma
+### Windows
+```powershell
+# Antigravity / OpenAI Codex / Universal .agents
+git clone https://github.com/jckli324036-max/huanma-skill.git "$HOME\.agents\skills\huanma"
+
+# Claude Code (or Junction to $env:CLAUDE_CONFIG_DIR\skills\huanma)
+git clone https://github.com/jckli324036-max/huanma-skill.git "$HOME\.claude\skills\huanma"
 ```
 
-*(Optional: want the AI to proactively remind you to swap chats? Copy the 3 short lines from [`templates/agents-snippet.md`](templates/agents-snippet.md) into your project's `AGENTS.md` or `CLAUDE.md`.)*
+*(Optional: want the AI to proactively remind you to check in? Copy the 3 short lines from [`templates/agents-snippet.md`](templates/agents-snippet.md) into your project's `AGENTS.md` or `CLAUDE.md`.)*
 
 ---
 
@@ -119,7 +125,7 @@ Out of the box, `SKILL.md` works on **every** model with zero setup. If you also
 ### Repository Structure
 ```text
 huanma-skill/
-├── SKILL.md                          # Core natural-language SOP (v1.4.1, works everywhere)
+├── SKILL.md                          # Core natural-language SOP (v1.4.2, works everywhere)
 ├── README.md                         # English + Bilingual quick guide (this file)
 ├── README.zh-CN.md                   # Foolproof Chinese guide
 ├── LICENSE                           # MIT License
@@ -129,16 +135,17 @@ huanma-skill/
 │   ├── codex.md                      # Optional Codex CLI hooks & tanma.toml setup
 │   └── antigravity.md                # Optional Antigravity hooks setup
 ├── scripts/
-│   ├── huanma-hook.sh                # Claude Code hooks (pure bash, no jq)
-│   ├── huanma-codex-hook.py          # Codex CLI hooks (Python 3 stdlib, Windows-safe)
+│   ├── install-macos.sh              # One-command macOS/Linux installer (Bash 3.2 compatible)
+│   ├── huanma-hook.sh                # Claude Code hooks (pure bash, BSD/GNU safe, no jq)
+│   ├── huanma-codex-hook.py          # Codex CLI hooks (Python 3 stdlib, macOS/Windows safe)
 │   └── huanma-agy-hook.py            # Antigravity hooks (Python 3 stdlib, strict protojson)
 └── templates/
     ├── decisions.json / state.json   # Clean empty v1.2 templates
     ├── handoff.md / starter-prompt.md
     ├── agents-snippet.md             # Optional 3-line AGENTS.md / CLAUDE.md mount
     ├── claude-code/                  # jiema.md, tanma.md
-    ├── codex/                        # hooks.json, tanma.toml
-    └── antigravity/                  # hooks.json
+    ├── codex/                        # hooks.json (Win), hooks.macos.json (Mac/Linux), tanma.toml
+    └── antigravity/                  # hooks.json (Win), hooks.macos.json (Mac/Linux)
 ```
 
 </details>
