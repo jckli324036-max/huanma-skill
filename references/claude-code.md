@@ -2,7 +2,7 @@
 
 只面向 **Claude Code**，用原生子 Agent、斜杠命令和 Hooks 代替模型“自觉”。Codex / Antigravity / Cursor 不必读本文件。
 
-下文 `<CFG>` 指 Claude 配置目录（设置了 `CLAUDE_CONFIG_DIR` 就是它，否则是 `~/.claude`）；`<HUANMA>` 指本技能目录的绝对路径，Windows 上用正斜杠，如 `C:/Users/you/.agents/skills/huanma`。
+下文 `<CFG>` 指 Claude 配置目录（设置了 `CLAUDE_CONFIG_DIR` 就是它，否则是 `~/.claude`）；`<HUANMA>` 指本技能目录的绝对路径（macOS / Linux 如 `/Users/you/.agents/skills/huanma`，Windows 用正斜杠如 `C:/Users/you/.agents/skills/huanma`）。
 
 ---
 
@@ -14,7 +14,12 @@ $cfg = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { "$HOME\.cla
 New-Item -ItemType Junction -Path "$cfg\skills\huanma" -Target "$HOME\.agents\skills\huanma"
 ```
 
-macOS / Linux：`ln -s ~/.agents/skills/huanma "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/huanma"`
+macOS / Linux：运行 `bash ~/.agents/skills/huanma/scripts/install-macos.sh --client claude` 自动完成；或手动：
+
+```bash
+cfg="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+mkdir -p "$cfg/skills" && ln -s ~/.agents/skills/huanma "$cfg/skills/huanma"
+```
 
 ---
 
@@ -30,7 +35,7 @@ macOS / Linux：`ln -s ~/.agents/skills/huanma "${CLAUDE_CONFIG_DIR:-$HOME/.clau
 
 把 [`templates/claude-code/jiema.md`](../templates/claude-code/jiema.md) 复制到 `<CFG>/commands/jiema.md`，所有项目通用。
 - 已设置 `disable-model-invocation: true`（仅允许用户显式调用 `/jiema`）；
-- 已放行 `git rev-parse`、`git status`、`git log`、`git merge-base`、`git hash-object` 只读校验命令，无需频繁弹窗确认；
+- 已放行 `git rev-parse`、`git status`、`git log`、`git merge-base`、`git hash-object` 只读校验命令，以及非 Git 项目算摘要用的 `shasum -a 256`（macOS）/ `sha256sum`（Linux、Git Bash），无需频繁弹窗确认；
 - 接马详细规程统一指向 [`references/conflict-and-schema.md`](conflict-and-schema.md) §5，新窗口只需 `/clear` → `/jiema`。
 
 ---

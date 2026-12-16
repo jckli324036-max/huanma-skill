@@ -34,8 +34,9 @@
 脚本 [`scripts/huanma-codex-hook.py`](../scripts/huanma-codex-hook.py) 仅使用 Python 3 标准库，内部显式 UTF-8 解码与 ASCII 转义 JSON 输出（免疫 Windows GBK/CP936 乱码与 Emoji 崩溃），全局过滤带 `agent_id` 的 V1 子任务事件，带跨进程文件锁（超时拒绝无锁写入）、目录联结/符号链接防逃逸与原子替换，且绝不回传仓库自由文本。
 
 将对应平台的模板合并进 `<CODEX_HOME>/hooks.json`（用户级）或 `.codex/hooks.json`（项目级，替换 `<HUANMA>` 为绝对路径）：
-- **macOS / Linux**：使用 [`templates/codex/hooks.macos.json`](../templates/codex/hooks.macos.json)（调用 `python3 -X utf8`；也可用 `bash scripts/install-macos.sh --client codex --print-hooks` 直接生成填好真实路径的片段）；
+- **macOS / Linux**：使用 [`templates/codex/hooks.macos.json`](../templates/codex/hooks.macos.json)（调用 `python3 -X utf8`；也可用 `bash scripts/install-macos.sh --client codex --print-hooks` 直接生成填好真实路径的片段，`python3` 会自动换成绝对路径）；
 - **Windows**：使用 [`templates/codex/hooks.json`](../templates/codex/hooks.json)（调用 `python -X utf8`）。
+- **macOS 桌面版找不到 Python 时**：从 Dock 启动的应用可能拿不到终端里的 PATH，手动合并时把 `python3` 换成终端里 `command -v python3` 输出的绝对路径。
 
 配置完成后在 Codex 交互界面运行 **`/hooks`** 审核并信任配置哈希。
 

@@ -1,7 +1,7 @@
 ---
 description: 接手上一个窗口留下的换马交接
 disable-model-invocation: true
-allowed-tools: Bash(git rev-parse:*), Bash(git status:*), Bash(git log:*), Bash(git merge-base:*), Bash(git hash-object:*)
+allowed-tools: Bash(git rev-parse:*), Bash(git status:*), Bash(git log:*), Bash(git merge-base:*), Bash(git hash-object:*), Bash(shasum -a 256:*), Bash(sha256sum:*)
 ---
 
 交接便签：

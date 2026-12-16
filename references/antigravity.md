@@ -27,8 +27,9 @@ Antigravity 按以下优先级从高到低发现自定义技能：
 脚本 [`scripts/huanma-agy-hook.py`](../scripts/huanma-agy-hook.py) 仅使用 Python 3 标准库，显式 UTF-8 解码与 ASCII 转义 JSON 输出（免疫 Windows GBK/CP936 乱码），带跨进程文件锁（超时拒绝无锁写入）、目录联结/符号链接校验与原子替换；输出严格匹配 Antigravity camelCase protojson，且绝不回传仓库自由文本。
 
 将对应平台的模板合并进工作区 `.agents/hooks.json` 或全局 `~/.gemini/config/hooks.json`（替换 `<HUANMA>` 为绝对路径）：
-- **macOS / Linux**：使用 [`templates/antigravity/hooks.macos.json`](../templates/antigravity/hooks.macos.json)（调用 `python3 -X utf8`；或运行 `bash scripts/install-macos.sh --client antigravity --print-hooks` 生成填好真实路径的片段）；
+- **macOS / Linux**：使用 [`templates/antigravity/hooks.macos.json`](../templates/antigravity/hooks.macos.json)（调用 `python3 -X utf8`；或运行 `bash scripts/install-macos.sh --client antigravity --print-hooks` 生成填好真实路径的片段，`python3` 会自动换成绝对路径）；
 - **Windows**：使用 [`templates/antigravity/hooks.json`](../templates/antigravity/hooks.json)（调用 `python -X utf8`）。
+- **macOS 从 Dock 启动找不到 Python 时**：桌面应用可能拿不到终端里的 PATH，手动合并时把 `python3` 换成终端里 `command -v python3` 输出的绝对路径。
 
 ```json
 {

@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐎 Huanma Skill (换马) `v1.4.2`
+# 🐎 Huanma Skill (换马) `v1.4.3`
 
 **Keep Going, Send a Scout, Compact, or Swap to a Fresh Chat? — 换马：一句人话，帮你判断该继续聊、开子代理、压缩，还是开新对话**
 
@@ -96,7 +96,7 @@ You don't have to manage any of this—the AI handles it automatically:
 git clone https://github.com/jckli324036-max/huanma-skill.git ~/.agents/skills/huanma
 bash ~/.agents/skills/huanma/scripts/install-macos.sh --with-templates --print-hooks
 ```
-*(Sets executable bits, checks `python3`, links into `~/.agents/skills`, `~/.gemini/config/skills`, and `~/.claude/skills`, optionally installs `/jiema` & `tanma` without overwriting existing files, and prints ready-to-paste `python3` hook snippets. Add `--dry-run` to preview first.)*
+*(Sets executable bits, checks that `python3` actually runs (without triggering the macOS developer-tools prompt), links into `~/.agents/skills`, `~/.gemini/config/skills`, and `~/.claude/skills`, optionally installs `/jiema` & `tanma` without overwriting existing files, and prints ready-to-paste hook snippets with absolute paths, including `python3`. Add `--dry-run` to preview first. If an older separate copy already sits in `~/.claude/skills/huanma`, it tells you instead of overwriting it.)*
 
 ### Windows
 ```powershell
@@ -125,7 +125,7 @@ Out of the box, `SKILL.md` works on **every** model with zero setup. If you also
 ### Repository Structure
 ```text
 huanma-skill/
-├── SKILL.md                          # Core natural-language SOP (v1.4.2, works everywhere)
+├── SKILL.md                          # Core natural-language SOP (v1.4.3, works everywhere)
 ├── README.md                         # English + Bilingual quick guide (this file)
 ├── README.zh-CN.md                   # Foolproof Chinese guide
 ├── LICENSE                           # MIT License

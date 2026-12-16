@@ -4,7 +4,7 @@ description: >
   换马（Huanma）：AI 上下文体检与调度规程——依据历史上下文是正资产还是拖累，判断该继续聊（策马）、派子代理（探马）、定向压缩（卸鞍）还是开新对话交接（换马）。触发词：换马、交接、开新对话、上下文太长、要不要压缩、要不要开子agent、中途接入换马。
 ---
 
-# Huanma（换马）执行规程 v1.4.2
+# Huanma（换马）执行规程 v1.4.3
 
 > 跨模型复用的上下文体检与干净窗口交接 SOP（策马 / 探马 / 卸鞍 / 换马）。
 > 接马与账本细则单一真源：[护栏、Schema 与接马规程](references/conflict-and-schema.md)；可选客户端增强：[Claude Code](references/claude-code.md)、[Codex CLI](references/codex.md)、[Antigravity](references/antigravity.md)。
